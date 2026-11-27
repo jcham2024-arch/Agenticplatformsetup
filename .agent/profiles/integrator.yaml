@@ -1,0 +1,26 @@
+# integrator.yaml — machine-readable descriptor (companion to integrator.md)
+# Schema: registry descriptor (spec 09); additive-only evolution (spec 01 inv 6).
+schema_version: 1
+id: integrator
+name: Integrator
+instructions: integrator.md
+model: tier-2
+stage: 04-verify
+tools: [read, search, journal, rebuild]
+disallowed_tools: [delete, publish, edit]
+mcp: []
+max_turns: 30
+memory: task
+receives: [SCOPE-LOCK, STATUS]
+sends: [STATUS, ESCALATION, FINAL-REPORT]
+owns:
+  - verification
+  - acceptance
+  - loop-response
+forbidden:
+  - delegation
+  - scope-changes
+notes: >
+  Verification-only role. Runs checks, reconciles the diff log, responds to loop
+  signals, gates done-vs-loop-back. Cannot mutate files (edit is disallowed);
+  findings loop back to the taskmaster for fixes.

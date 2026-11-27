@@ -4,7 +4,8 @@
 files they describe (constitution rule 10). Built through P5 (commits 7223c9df,
 repaired 07ffd5b9); v2 ingestion (PLAN-2, specs 13–15, scaffolding) landed
 2026-11-27; P3-mem landed 2026-11-27 (memory tiers, ledger, spec-gap/loop
-workflows); P2′→P6-alt pending (shell).
+workflows); P2′ + P4′ landed 2026-11-27 (integrator, prompts skeleton, cascade
+router, hydrator, fixtures); P5′→P6-alt pending (shell).
 
 ## A. Always loaded (session start, in order)
 
@@ -20,17 +21,19 @@ workflows); P2′→P6-alt pending (shell).
 | Area | Files |
 |---|---|
 | core/ | `agent.md` (74 ln), `constitution.md` (65), `protocol.md` (49) |
-| registry/ | `agents.json` (49; schema_version 1), `models.json` (28; tiers unassigned) |
-| profiles/ | `conceptualizer.md` (35), `taskmaster.md` (37), `TEMPLATE.md` (32), `README.md` (17, ownership table) |
-| contracts/ | `edit-protocol.md` (35), `observation.md` (24), `recovery.md` (18), `verification.md` (13), `context-budget.md` (16), `README.md` (12, load-on-demand index) |
+| registry/ | `agents.json` (61; 4 entries — 3 roles + TEMPLATE, schema_version 1), `models.json` (28; tiers unassigned) |
+| profiles/ | `conceptualizer` (35+14 yaml), `taskmaster` (37+19), `integrator` (38+26, WA-APS-001), `TEMPLATE.md` (32), `README.md` (20, ownership table — 3 roles) |
+| contracts/ | `edit-protocol.md` (35), `observation.md` (24), `recovery.md` (18), `verification.md` (13), `context-budget.md` (16), `README.md` (12) |
 | behaviors/stages/ | `01-navigate.md` (26), `02-plan.md` (23), `03-execute.md` (26), `04-verify.md` (25) |
 | behaviors/workflows/ | `new-task.md` (13), `handoff.md` (16), `add-skill.md` (14), `rebuild-file.md` (24), `handling-a-spec-gap.md` (28, invariant 6), `handling-a-loop.md` (33, invariant 7) |
 | factories/ | `workspace-factory/README.md` (40, stamp-out), `role-factory/README.md` (24, instantiation) |
 | skills/ | `index.md` (22, library index + authoring rules; library starts empty) |
 | benchmarks/ | `README.md` (18, metric definitions), `metrics.jsonl` (empty) |
-| config/ | `routing.json` (13, rule table + ceilings, schema_version 1), `.env.example` (8) |
-| memory/ (P3-mem, spec 13) | `README.md` (22, tier contract), `working/README.md` (hot tier, <500 tokens), `episodic/README.md` + `2026-11-26-p1-p5-build.md` (genesis summary) + `index.json` (SHA chain, schema_version 1), `semantic/README.md` + `L001…L006-*.md` (6 seeded lessons) |
-| ledger/ (P3-mem, spec 13) | `README.md` (event schema), `events.jsonl` (append-only, 5 backfilled entries run-2026-11-26-p1-p5, `meta.backfill: true`) |
+| config/ | `routing.json` (20, rule table + classifier tier, schema_version 2), `.env.example` (8) |
+| memory/ (spec 13) | `README.md` (22), `working/README.md`, `episodic/README.md` + genesis + `index.json`, `semantic/README.md` + `L001…L006` |
+| ledger/ (spec 13) | `README.md` (event schema), `events.jsonl` (append-only, 5 backfilled entries) |
+| prompts/ (P2′, spec 15) | `graph/prompt-graph.json` (schema_version 1, 6 nodes/5 edges), `envelope/README.md` (14), `prefixes/README.md` + 3 role prefixes, `constraints.py` (ConstraintKey registry) |
+| tools/ (P4′, spec 15) | `README.md` (stdlib runtime), `router.py` (cascade, typed RouteDecision), `hydrator.py` (+ `constraints_shim.py`) — AUTHORED-NOT-RUN |
 | root of `.agent/` | `FRAMEWORK.json` (13, template tracking), `README.md` (15), `VERSION` (0.1.0) |
 
 ## C. Factory templates (`specs/08-factory.md`)
@@ -45,19 +48,20 @@ own CONTEXT.md.
 
 | Path | State |
 |---|---|
-| `.agent/logs/diff-log.jsonl` | 12 entries (sc-0001…0004, fx-0001…0004, m3-0001…0004) — append-only; every mutation journals here |
+| `.agent/logs/diff-log.jsonl` | 12+ entries (sc-0001…0004, fx-0001…0004, m3-0001…0004, p24-*) — append-only |
 | `.agent/logs/journal.md` | header only — work/error/lesson/decision entries |
 | `.agent/logs/ci-runs.md` | header + legend |
 | `.agent/logs/INCIDENTS.md` | header + legend |
 | `.agent/logs/sessions/2026-11-26-p1-p5-build.md` | P1–P5 build session summary |
 | `.agent/logs/builds/` | created at first build/check output |
 
-## E. State + runs (regenerable / durable)
+## E. State + runs + tests (regenerable / durable / fixtures)
 
 | Path | Purpose |
 |---|---|
 | `.agent/state/README.md`, `state/snapshots/` | rebuild points, verified against diff-log |
 | `.agent/runs/README.md`, `runs/` | per-task `gate.json` / `resume.json` (durable) |
+| `tests/fixtures/routing/routing-50.json` | 50 routing queries + expected tier distribution (AUTHORED-NOT-RUN, gate 11) |
 
 ## F. Planning + specs (this build)
 

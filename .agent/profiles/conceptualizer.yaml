@@ -1,0 +1,20 @@
+# conceptualizer.yaml — machine-readable descriptor (companion to conceptualizer.md)
+schema_version: 1
+id: conceptualizer
+name: Conceptualizer
+instructions: conceptualizer.md
+model: tier-1
+stage: 01-navigate,02-plan
+tools: [read, search, edit, journal]
+disallowed_tools: [delete, publish]
+mcp: []
+max_turns: 20
+memory: project
+receives: [PLAN-READY, STATUS, ESCALATION, FINAL-REPORT]
+sends: [SCOPE-LOCK, APPROVAL]
+owns:
+  - human-communication
+  - scope
+  - approvals
+  - factories
+  - profiles

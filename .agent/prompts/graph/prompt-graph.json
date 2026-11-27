@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "graph": "prompt-graph",
+  "nodes": [
+    {
+      "id": "system-prompt-base",
+      "type": "SystemPrompt",
+      "tier": "core",
+      "token_budget": 3500,
+      "content_ref": "../../core/agent.md",
+      "metadata": {"role": "all", "owner": "taskmaster", "protocol": "none"}
+    },
+    {
+      "id": "envelope-default",
+      "type": "Envelope",
+      "tier": "core",
+      "token_budget": 200,
+      "content_ref": "../envelope/README.md",
+      "metadata": {"role": "all", "routes_to": ["system-prompt-base", "proto-stair", "proto-graph", "proto-fuzzy", "proto-direct"]}
+    },
+    {
+      "id": "proto-direct",
+      "type": "RetrievalProtocol",
+      "tier": "worker",
+      "token_budget": 0,
+      "content_ref": "../../config/routing.json#/routes/0",
+      "metadata": {"route": "DIRECT", "loads": "named file only"}
+    },
+    {
+      "id": "proto-stair",
+      "type": "RetrievalProtocol",
+      "tier": "worker",
+      "token_budget": 400,
+      "content_ref": "../../config/routing.json#/routes/1",
+      "metadata": {"route": "STAIR", "loads": "graph ToC + one leaf section"}
+    },
+    {
+      "id": "proto-graph",
+      "type": "RetrievalProtocol",
+      "tier": "manager",
+      "token_budget": 400,
+      "content_ref": "../../config/routing.json#/routes/2",
+      "metadata": {"route": "GRAPH", "max_hops": 3, "min_edge_weight": 0.5}
+    },
+    {
+      "id": "proto-fuzzy",
+      "type": "RetrievalProtocol",
+      "tier": "worker",
+      "token_budget": 200,
+      "content_ref": "../../config/routing.json#/routes/3",
+      "metadata": {"route": "FUZZY", "logs": "router_ambiguous"}
+    }
+  ],
+  "edges": [
+    {"from": "envelope-default", "to": "system-prompt-base", "type": "routes_to"},
+    {"from": "envelope-default", "to": "proto-direct", "type": "routes_to"},
+    {"from": "envelope-default", "to": "proto-stair", "type": "routes_to"},
+    {"from": "envelope-default", "to": "proto-graph", "type": "routes_to"},
+    {"from": "envelope-default", "to": "proto-fuzzy", "type": "routes_to"}
+  ],
+  "note": "DAG router node/edge graph (spec 10; Alpha prompt-graph cut to 4 protocols + envelope). Generated files live in state/; this file is the human-edited source. No YAML mirror (ADR-0002 discipline: one format per artifact)."
+}

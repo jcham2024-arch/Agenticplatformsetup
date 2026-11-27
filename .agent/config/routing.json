@@ -1,11 +1,17 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "routes": [
     {"when": "skill", "route": "DIRECT", "tokens": 0},
     {"when": "path|heading", "route": "STAIR", "tokens": 400},
     {"when": "relational", "route": "GRAPH", "tokens": 400},
     {"when": "fallback", "route": "FUZZY", "tokens": 200}
   ],
+  "classifier": {
+    "added": "schema_version 2 (WA-APS-001 Addition 1)",
+    "confidence_floor": 0.6,
+    "on_fallback": "router_ambiguous",
+    "note": "tier 2 between rules and FUZZY: keyword-weighted score in tools/router.py; deterministic, no LLM"
+  },
   "default": "FUZZY",
   "ceiling_tokens": 25000,
   "per_role": {},

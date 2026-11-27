@@ -21,14 +21,30 @@
       "name": "Taskmaster",
       "instructions": "../profiles/taskmaster.md",
       "model": "tier-2",
-      "stage": "03-execute,04-verify",
+      "stage": "03-execute",
       "tools": ["read", "search", "edit", "journal", "rebuild"],
       "disallowedTools": ["publish"],
       "mcp": [],
       "maxTurns": 40,
       "memory": "task",
       "receives": ["SCOPE-LOCK", "APPROVAL"],
-      "sends": ["PLAN-READY", "STATUS", "ESCALATION", "FINAL-REPORT"]
+      "sends": ["PLAN-READY", "STATUS", "ESCALATION", "FINAL-REPORT"],
+      "notes": "stage 04 verification hands off to the integrator (spec 04, WA-APS-001 Flaw 4 fix)"
+    },
+    {
+      "id": "integrator",
+      "name": "Integrator",
+      "instructions": "../profiles/integrator.md",
+      "model": "tier-2",
+      "stage": "04-verify",
+      "tools": ["read", "search", "journal", "rebuild"],
+      "disallowedTools": ["delete", "publish", "edit"],
+      "mcp": [],
+      "maxTurns": 30,
+      "memory": "task",
+      "receives": ["SCOPE-LOCK", "STATUS"],
+      "sends": ["STATUS", "ESCALATION", "FINAL-REPORT"],
+      "notes": "verification-only: merges worker outputs, runs the verifier, owns acceptance + loop response (WA-APS-001 Flaw 4 fix)"
     },
     {
       "id": "TEMPLATE",

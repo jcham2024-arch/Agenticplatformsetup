@@ -1,0 +1,25 @@
+# taskmaster.yaml — machine-readable descriptor (companion to taskmaster.md)
+schema_version: 1
+id: taskmaster
+name: Taskmaster
+instructions: taskmaster.md
+model: tier-2
+stage: 03-execute
+tools: [read, search, edit, journal, rebuild]
+disallowed_tools: [publish]
+mcp: []
+max_turns: 40
+memory: task
+receives: [SCOPE-LOCK, APPROVAL]
+sends: [PLAN-READY, STATUS, ESCALATION, FINAL-REPORT]
+owns:
+  - plans
+  - delegation
+  - dispatch
+  - contracts-content
+  - behaviors-content
+  - logs
+  - benchmarks
+notes: >
+  Stage 03 only under the revised 3-role split; stage 04 verification hands off to
+  the integrator (spec 04, WA-APS-001 Flaw 4 fix).
