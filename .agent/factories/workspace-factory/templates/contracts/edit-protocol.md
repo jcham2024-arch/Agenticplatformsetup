@@ -1,38 +1,34 @@
-# protocol.md — Message contract (conceptualizer ↔ taskmaster)
+# Contract — edit protocol (diffs and appends only)
 
-Messages are DTOs: transport shapes at the boundary, no domain logic inside.
-Payloads are typed when the runtime exists; until then the shapes below are the
-contract and agents write them as markdown blocks in the session log and gate files.
+Binding rule (constitution rule 2): existing files change only as diffs or appends.
 
-## Messages
+## Rules
 
-| Type | Direction | Payload (required fields) |
-|---|---|---|
-| SCOPE-LOCK | conceptualizer → taskmaster | `objective`, `constraints[]`, `out_of_scope[]`, `approvals_required[]` |
-| PLAN-READY | taskmaster → conceptualizer | `plan[]`, `open_questions[]`, `estimated_steps` |
-| APPROVAL | conceptualizer → taskmaster | `decision: approve\|amend`, `amendments[]`, `scope_lock_ref` |
-| STATUS | taskmaster → conceptualizer | `done[]`, `next[]`, `blockers[]` |
-| ESCALATION | taskmaster → conceptualizer | `options[≥2]`, `recommendation`, `blocked_on` |
-| FINAL-REPORT | taskmaster → conceptualizer | `result`, `evidence[]` (command → exit code / path), `logs[]` |
+1. **New files**: create freely (`op=add`), still journaled.
+2. **Existing files — default: targeted replace.** Unique-anchor replace
+   (`old_string`/`new_string`) or unified diff. The anchor must match exactly one
+   location; an ambiguous match is a failed edit — expand context and retry.
+3. **Appends** for journals, logs, changelogs, and any file marked append-only.
+   Never insert into or rewrite an append-only file.
+4. **Whole-file rewrite** only when the file is new OR under ~300 tokens, via a
+   diff-log entry with `op=replace`.
+5. **No shell/sed/heredoc editing** of workspace files. Edits go through the harness
+   file tools, which enforce matching and report failure instead of corrupting.
+6. **Every mutation gets a diff-log entry** in the same change, appended to
+   `.agent/logs/diff-log.jsonl`.
 
-Rules:
+## Failure handling
 
-1. A task starts only under an active SCOPE-LOCK. Drift beyond scope = ESCALATION,
-   not improvisation.
-2. Destructive or irreversible actions inside scope still require APPROVAL.
-3. FINAL-REPORT without evidence is a protocol violation.
-4. Every ESCALATION carries ≥2 options and a recommendation.
+| Failure | Response |
+|---|---|
+| Anchor not found | Re-read the file; fix anchor (whitespace/indentation drift); retry once with expanded context. |
+| Anchor matches multiple | Expand context until unique; never blind replace-all. |
+| Patch hunk fails to apply | Re-read current content; rebuild the diff against it; never re-run unchanged. |
+| Edit tool unavailable / read-only workspace | Stop and report; never work around via shell, run-as, or another tool. |
+| Post-edit sanity check fails | Revert via diff-log rebuild, then re-apply the corrected diff. |
 
-## Gates (interrupts)
+## Enforcement
 
-APPROVAL and ESCALATION persist `.agent/runs/<task-id>/gate.json`:
-
-```json
-{"schema_version":1,"task_id":"<id>","type":"APPROVAL","stage":"03-execute",
- "payload":{},"response_schema":"<schema name>","created_at":"<ts>"}
-```
-
-The run blocks. Resume arrives as `.agent/runs/<task-id>/resume.json`, validated
-against the named response schema. Gate files are durable, tiny, and removed only
-after FINAL-REPORT. Stages are idempotent: on resume a stage re-runs from its top
-and skips steps that already have success records in the session log.
+Markdown rules are advisory; enforcement lands at the tool boundary (hooks when the
+runtime supports them). Until then: the stage 04 verify step checks that every file
+touched this session has a diff-log entry.

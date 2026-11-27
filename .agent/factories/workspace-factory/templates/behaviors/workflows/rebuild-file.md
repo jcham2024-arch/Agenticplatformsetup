@@ -1,17 +1,22 @@
-# Stage 01 — navigate
+# Workflow — rebuild a file to any state
 
-Goal: know the ground before touching anything.
+For: recovering a historical version, or auditing what changed a file.
 
-Steps:
+Source of truth: `.agent/logs/diff-log.jsonl`. The working tree is downstream of
+the log.
 
-1. Read `core/agent.md` + `core/constitution.md` (reading protocol) if not already
-   in context this session.
-2. Search the journal: `logs/journal.md` — prior work/errors/lessons/decisions.
-3. Read `CONTEXT.md` — "not listed = not authority".
-4. Load only the files the task needs and state them with sizes.
-5. State what you know: one short paragraph — the goal, the relevant files, the
-   open unknowns.
+1. Identify the target: file `path` + point in time (entry `id` or `seq`).
+2. Find the latest verified snapshot at or before the target in
+   `state/snapshots/`; if none, start from the `op=add` entry's full content.
+3. Replay entries for that path in `seq` order up to the target, applying each
+   diff/append text.
+4. Verify after every step: current content hash must equal the entry's `after_sha`.
+5. Any hash mismatch or chain gap = corruption. STOP. Report. Never skip an entry.
+   Outside-the-log mutations are the usual cause — reconcile by hand before any
+   further replay.
+6. Write the rebuilt content + the list of replayed entries to the session log
+   (never overwrite the live file without an APPROVAL gate when the rebuild
+   replaces newer work).
 
-Outputs: a stated understanding; nothing modified.
-
-Exit criteria: goal restated, journal searched, files listed, unknowns named.
+Snapshots whose sha does not match the log entry at their `seq` are discarded —
+replay starts from `add`.

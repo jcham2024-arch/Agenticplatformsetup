@@ -29,7 +29,8 @@ the source of truth from which child agent workspaces are generated.
   on one model family, but search/replace wins on larger models; flexible hunk application
   reduces edit errors 9x. OpenHands moved to `str_replace_editor` (unique-anchor
   replace + `undo_edit`). SWE-agent: range-edit + lint guardrail + immediate feedback =
-  18.0% vs 10.3% (no edit tool) on SWE-bench Lite.
+  18.0% vs 10.3% (no edit tool) on SWE-bench Lite. Whole-file rewrite is only cheap for
+  small files (<~300 tokens) and risks truncation corruption.
 - **Workspace conventions**: AGENTS.md is the cross-tool standard (no required fields,
   nearest-file-wins); Claude Code adds `.claude/` (skills, hooks, rules) where **hooks are
   the enforcement layer** — markdown rules alone are advisory; MCP servers are declared

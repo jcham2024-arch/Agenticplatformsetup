@@ -1,18 +1,19 @@
-# Stage 02 — plan
+# Stage 04 — verify
 
-Goal: a scope-locked plan, approved before any mutation.
+Goal: prove the work, log the session, bank the lessons.
 
 Steps:
 
-1. Draft the SCOPE-LOCK: `objective`, `constraints[]`, `out_of_scope[]`,
-   `approvals_required[]`. Destructive/irreversible items MUST be listed here.
-2. Produce the plan as steps with, per step: files touched, operation
-   (add/diff/append), and how it will be verified.
-3. Send PLAN-READY (single-agent mode: write SCOPE-LOCK + plan into the session log
-   before executing).
-4. Wait for APPROVAL. Amend on request; re-issue PLAN-READY after amendments.
+1. Run every check the plan named. Report exact evidence: command + exit code, or
+   (file-tools mode) the exact check performed and what it read. A check not run is
+   a check that failed.
+2. Reconciliation check: every file touched this session has a diff-log entry.
+3. Compact: write the session summary to `logs/sessions/YYYY-MM-DD-<slug>.md`.
+4. Journal: append `lesson:` and `decision:` entries — one line each.
+5. Send FINAL-REPORT with evidence (or write it to the session log in single-agent
+   mode). Gate files for this task are removed only after FINAL-REPORT.
 
-Outputs: active SCOPE-LOCK + approved plan, recorded in the session log.
+Outputs: session summary, journal updates, FINAL-REPORT.
 
-Exit criteria: scope locked, plan approved, gates named. Blocked? ESCALATION with
-≥2 options and a recommendation.
+Exit criteria: all checks green with evidence, diff-log complete, summary written.
+Failures here go back to stage 03 under the same SCOPE-LOCK, or ESCALATION.

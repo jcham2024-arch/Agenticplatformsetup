@@ -1,75 +1,15 @@
-# CONTEXT.md — authoritative index
+# .agent/ — base agent factory
 
-"**Not listed here = not authority.**" Index updates land in the same change as the
-files they describe (constitution rule 10). Built through P5; P6 pending (shell).
+Runtime for this workspace and the factory that stamps out child agent workspaces
+(`factories/workspace-factory/`).
 
-## A. Always loaded (session start, in order)
+Start: `core/agent.md` → `core/constitution.md` → `profiles/<role>.md` →
+`behaviors/workflows/` runbook for the task.
 
-| File | Purpose |
-|---|---|
-| [AGENTS.md](AGENTS.md) | Pointer contract: read order, roles, edit rule |
-| `.agent/core/agent.md` | Runtime contract: environment, stage loop, directory map |
-| `.agent/core/constitution.md` | 15 hard rules + reading protocol + stop triggers |
-| `.agent/profiles/<role>.md` | Assigned role's ownership + behavior |
-
-## B. Framework (`spec: specs/01-framework-spec.md`)
-
-| Area | Files |
-|---|---|
-| core/ | `agent.md` (74 ln), `constitution.md` (65), `protocol.md` (49) |
-| registry/ | `agents.json` (49; schema_version 1), `models.json` (28; tiers unassigned) |
-| profiles/ | `conceptualizer.md` (35), `taskmaster.md` (37), `TEMPLATE.md` (32), `README.md` (17, ownership table) |
-| contracts/ | `edit-protocol.md` (35), `observation.md` (24), `recovery.md` (18), `verification.md` (13), `context-budget.md` (16), `README.md` (12, load-on-demand index) |
-| behaviors/stages/ | `01-navigate.md` (26), `02-plan.md` (23), `03-execute.md` (26), `04-verify.md` (25) |
-| behaviors/workflows/ | `new-task.md` (13), `handoff.md` (16), `add-skill.md` (14), `rebuild-file.md` (24) |
-| factories/ | `workspace-factory/README.md` (40, stamp-out), `role-factory/README.md` (24, instantiation) |
-| skills/ | `index.md` (22, library index + authoring rules; library starts empty) |
-| benchmarks/ | `README.md` (18, metric definitions), `metrics.jsonl` (empty) |
-| config/ | `routing.json` (13, rule table + ceilings, schema_version 1), `.env.example` (8) |
-| root of `.agent/` | `FRAMEWORK.json` (13, template tracking), `README.md` (15), `VERSION` (0.1.0) |
-
-## C. Factory templates (`specs/08-factory.md`)
-
-`factories/workspace-factory/templates/` — 18 files: `AGENTS.md`, `core/` (3),
-`profiles/TEMPLATE.md`, `contracts/` (2), `behaviors/stages/` (4),
-`behaviors/workflows/rebuild-file.md`, `logs/` (3), `state/snapshots/` + `runs/`
-(.gitkeep), `registry/agents.json`. Listed as one unit; stamped children get their
-own CONTEXT.md.
-
-## D. Logs (append-only, `specs/07-logging-and-benchmarks.md`)
-
-| Path | State |
-|---|---|
-| `.agent/logs/diff-log.jsonl` | 4 entries (sc-0001…0004, P5 edit-protocol dry run) — append-only; every mutation journals here |
-| `.agent/logs/journal.md` | header only — work/error/lesson/decision entries |
-| `.agent/logs/ci-runs.md` | header + legend |
-| `.agent/logs/INCIDENTS.md` | header + legend |
-| `.agent/logs/sessions/2026-11-26-p1-p5-build.md` | P1–P5 build session summary |
-| `.agent/logs/builds/` | created at first build/check output |
-
-## E. State + runs (regenerable / durable)
-
-| Path | Purpose |
-|---|---|
-| `.agent/state/README.md`, `state/snapshots/` | rebuild points, verified against diff-log |
-| `.agent/runs/README.md`, `runs/` | per-task `gate.json` / `resume.json` (durable) |
-
-## F. Planning + specs (this build)
-
-| File | Purpose |
-|---|---|
-| [PLAN.md](PLAN.md) | Goal, reviewed systems, research evidence, tree, phases P1–P6, acceptance, OOP model, language policy |
-| [specs/README.md](specs/README.md) | Spec index (12 specs) |
-| `specs/01…12` | framework, edit-protocol, diff-log+rebuild, roles+protocol, constitution draft, observation+recovery, logging+benchmarks, factory, TS runtime, context routing, documentation, Apex merge |
-| [instructions/BUILD-STEPS.md](instructions/BUILD-STEPS.md) | Ordered build steps P1–P6 (22–27 = P6, deferred) |
-| [HANDOFF.md](HANDOFF.md) | State transfer: built changes, what remains, unresolved, next-agent notes |
-| `specs/_selfcheck-seed.md` | Edit-protocol dry-run artifact (P5 step 20) |
-
-## G. Children
-
-(none yet — stamped children are listed here per `factories/workspace-factory/README.md`.)
-
-## H. Not project content
-
-`.superpowers/sdd/BUILD-STEPS/` — SDD execution scratch (ledger); excluded from the
-framework index by design. `.harness/` — app state.
+- Index: `../CONTEXT.md` — "not listed = not authority."
+- Framework is the default, project-agnostic state; projects instantiate it and
+  override via the layering in `../specs/12-apex-merge.md`.
+- State: built through P5 (structure, state, logs, factory, verification). P6
+  (TypeScript `src/`, git, hooks, wiki generator) is deferred until shell + node
+  are verified on device.
+- Version: see `VERSION`.

@@ -1,13 +1,25 @@
-# Workflow — new task
+# Stage 04 — verify
 
-For: any human request or a fresh work item.
+Goal: prove the work, log the session, bank the lessons.
 
-1. Enter as conceptualizer at stage 01 (`behaviors/stages/01-navigate.md`).
-2. Stage 02: write the SCOPE-LOCK, send PLAN-READY, get APPROVAL (single-agent mode:
-   write both into the session log first).
-3. Hand to taskmaster (or continue in-role in single-agent mode): stages 03–04.
-4. Close: FINAL-REPORT verified, session summary written, gate files removed.
+Inputs: changed tree from stage 03; the plan's per-step checks.
+Loads: `verification.md` (evidence rules), `observation.md` (report shape).
 
-Small tasks (one file, one diff): still journal — SCOPE-LOCK and plan become two
-lines in the session log; stages 01–04 collapse to navigate → execute → verify.
-Never skip the journal.
+Steps:
+
+1. Run every check the plan named. Report exact evidence: command + exit code, or
+   (file-tools mode) the exact check performed and what it read. A check not run is
+   a check that failed.
+2. Reconciliation check: every file touched this session has a diff-log entry
+   (edit-protocol enforcement until P6 hooks).
+3. Compact: write the session summary to `logs/sessions/YYYY-MM-DD-<slug>.md`
+   (format: `specs/07`); archive/snapshot per `context-budget.md`.
+4. Journal: append `lesson:` and `decision:` entries — what transferred, what was
+   decided, one line each.
+5. Send FINAL-REPORT with evidence (or write it to the session log in single-agent
+   mode). Gate files for this task are removed only after FINAL-REPORT.
+
+Outputs: session summary, journal updates, FINAL-REPORT.
+
+Exit criteria: all checks green with evidence, diff-log complete, summary written.
+Failures here go back to stage 03 under the same SCOPE-LOCK, or ESCALATION.

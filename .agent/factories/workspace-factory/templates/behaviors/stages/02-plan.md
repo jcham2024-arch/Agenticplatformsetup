@@ -1,20 +1,18 @@
-# Stage 03 — execute
+# Stage 02 — plan
 
-Goal: make the approved changes, journaled, nothing more.
+Goal: a scope-locked plan, approved before any mutation.
 
 Steps:
 
-1. Work the plan steps in order. New files: create and journal (`op=add`). Existing
-   files: targeted replace (unique anchor) or unified diff — never shell editing.
-2. After every successful mutation, append the diff-log entry to
-   `logs/diff-log.jsonl` immediately — before any other file work.
-3. Append work/error entries to `logs/journal.md` as you go.
-4. Durable steps: append `{stepId, status, result|error, ts}` records to the session
-   log so a resume can skip completed steps.
-5. Drift beyond scope, or a destructive action not in the SCOPE-LOCK: stop,
-   ESCALATION with options.
+1. Draft the SCOPE-LOCK: `objective`, `constraints[]`, `out_of_scope[]`,
+   `approvals_required[]`. Destructive/irreversible items MUST be listed here.
+2. Produce the plan as steps with, per step: files touched, operation
+   (add/diff/append), and how it will be verified.
+3. Send PLAN-READY (single-agent mode: write SCOPE-LOCK + plan into the session log
+   before executing).
+4. Wait for APPROVAL. Amend on request; re-issue PLAN-READY after amendments.
 
-Outputs: changed tree + complete diff-log + journal entries.
+Outputs: active SCOPE-LOCK + approved plan, recorded in the session log.
 
-Exit criteria: every plan step done or explicitly ESCALATED; every mutation
-journaled; no unscoped files touched.
+Exit criteria: scope locked, plan approved, gates named. Blocked? ESCALATION with
+≥2 options and a recommendation.

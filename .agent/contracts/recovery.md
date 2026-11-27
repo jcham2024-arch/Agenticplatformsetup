@@ -1,12 +1,18 @@
-# contracts/ — load-on-demand index
+# Contract — error recovery
 
-Segregated interfaces (spec 01). Behaviors depend on these contracts, never on
-concrete tools (dependency inversion). Not always-loaded — the constitution is.
+Every error path in framework code and runbooks defines:
 
-| File | Loads in | Governs |
-|---|---|---|
-| `edit-protocol.md` | 03-execute (and any mutation) | diffs/appends only, journal every mutation |
-| `observation.md` | 04-verify, validators | status/summary/next_actions/artifacts shape |
-| `recovery.md` | any failure path | root-cause hint, safe retry, stop condition |
-| `verification.md` | 04-verify | evidence rules for every claim |
-| `context-budget.md` | 01-navigate, stage transitions | what loads, compaction at boundaries |
+1. **root cause hint** — the 1–2 most likely causes, checked in order;
+2. **safe retry** — the one corrected retry that is allowed (and what input changes);
+3. **stop condition** — when to stop retrying and escalate.
+
+Example (edit protocol failure):
+
+```
+root cause hint: anchor drifted (whitespace/indentation) or file changed since last read
+safe retry: re-read the file, rebuild the diff against current content, retry once
+stop condition: second failure → stage 04 reports; rebuild from diff log if tree corrupted
+```
+
+This shape is mandatory in: runbooks (`behaviors/workflows/`), validator outputs, and
+recovery columns of spec tables. An error message without next_actions is a bug.

@@ -1,22 +1,20 @@
-# Workflow — rebuild a file to any state
+# Stage 03 — execute
 
-For: recovering a historical version, or auditing what changed a file.
+Goal: make the approved changes, journaled, nothing more.
 
-Source of truth: `.agent/logs/diff-log.jsonl`. The working tree is downstream of
-the log.
+Steps:
 
-1. Identify the target: file `path` + point in time (entry `id` or `seq`).
-2. Find the latest verified snapshot at or before the target in
-   `state/snapshots/`; if none, start from the `op=add` entry's full content.
-3. Replay entries for that path in `seq` order up to the target, applying each
-   diff/append text.
-4. Verify after every step: current content hash must equal the entry's `after_sha`.
-5. Any hash mismatch or chain gap = corruption. STOP. Report. Never skip an entry.
-   Outside-the-log mutations are the usual cause — reconcile by hand before any
-   further replay.
-6. Write the rebuilt content + the list of replayed entries to the session log
-   (never overwrite the live file without an APPROVAL gate when the rebuild
-   replaces newer work).
+1. Work the plan steps in order. New files: create and journal (`op=add`). Existing
+   files: targeted replace (unique anchor) or unified diff — never shell editing.
+2. After every successful mutation, append the diff-log entry to
+   `logs/diff-log.jsonl` immediately — before any other file work.
+3. Append work/error entries to `logs/journal.md` as you go.
+4. Durable steps: append `{stepId, status, result|error, ts}` records to the session
+   log so a resume can skip completed steps.
+5. Drift beyond scope, or a destructive action not in the SCOPE-LOCK: stop,
+   ESCALATION with options.
 
-Snapshots whose sha does not match the log entry at their `seq` are discarded —
-replay starts from `add`.
+Outputs: changed tree + complete diff-log + journal entries.
+
+Exit criteria: every plan step done or explicitly ESCALATED; every mutation
+journaled; no unscoped files touched.

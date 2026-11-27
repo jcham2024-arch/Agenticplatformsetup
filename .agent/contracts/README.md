@@ -1,24 +1,12 @@
-# Contract — observation
+# contracts/ — load-on-demand index
 
-Every tool response the framework produces (validators, workflow outputs, journal
-tools) reports four fields:
+Segregated interfaces (spec 01). Behaviors depend on these contracts, never on
+concrete tools (dependency inversion). Not always-loaded — the constitution is.
 
-| Field | Content |
-|---|---|
-| `status` | `success` \| `warning` \| `error` |
-| `summary` | one line: what happened |
-| `next_actions` | 1–3 concrete follow-ups (command or file to touch next) |
-| `artifacts` | paths / IDs produced or touched |
-
-Example (validator output):
-
-```
-status: error
-summary: 2 of 31 files exceed 200-line cap
-next_actions: run src/cli/check-lines.ts after splitting specs/03; re-run registry validation
-artifacts: .agent/logs/builds/2026-01-01-linecheck.log
-```
-
-Harness-native tools already return structured results; this contract binds anything
-the framework itself executes or documents as a step. Anti-pattern (banned): output
-that says what happened but not what to do next.
+| File | Loads in | Governs |
+|---|---|---|
+| `edit-protocol.md` | 03-execute (and any mutation) | diffs/appends only, journal every mutation |
+| `observation.md` | 04-verify, validators | status/summary/next_actions/artifacts shape |
+| `recovery.md` | any failure path | root-cause hint, safe retry, stop condition |
+| `verification.md` | 04-verify | evidence rules for every claim |
+| `context-budget.md` | 01-navigate, stage transitions | what loads, compaction at boundaries |

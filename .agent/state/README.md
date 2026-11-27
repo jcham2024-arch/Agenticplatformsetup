@@ -1,10 +1,9 @@
-# runs/ — durable run state
+# state/ — regenerable
 
-Per-task gate state. Unlike `state/`, this survives restarts (gates must survive a
-crashed run).
+Wipeable at any time (constitution rule 12). Nothing that cannot be regenerated
+lives here.
 
-- `runs/<task-id>/gate.json` — written when an APPROVAL/ESCALATION blocks a run
-  (shape: `core/protocol.md` §Gates, schema_version 1).
-- `runs/<task-id>/resume.json` — the validated resume value; removes the gate.
-- A task's gate files are removed only after FINAL-REPORT. Never hand-edit a gate
-  file; resume values are validated against the named response schema.
+- `snapshots/` — verified rebuild points written during stage 03/04; filename
+  `<sanitized-path>.<seq>.<sha8>`; verified against `logs/diff-log.jsonl` on replay
+  (a snapshot whose sha does not match the log entry at its `seq` is discarded).
+- P6 adds generated `graph.json` + `manifest.json` (spec 10) — never hand-edited.

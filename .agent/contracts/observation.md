@@ -1,13 +1,24 @@
-# Contract — verification
+# Contract — observation
 
-Never claim a check passed from memory (constitution rules 3 and 5).
+Every tool response the framework produces (validators, workflow outputs, journal
+tools) reports four fields:
 
-- Report the exact command and exit code — or, when no shell exists, the exact file
-  check performed and what it read (e.g., `file_info line_count`).
-- Every claim of done/green carries: command or check, result, log path.
-- A check not run is a check that failed.
-- Stage 04 writes the evidence into the session summary (`logs/sessions/`) and the
-  FINAL-REPORT.
+| Field | Content |
+|---|---|
+| `status` | `success` \| `warning` \| `error` |
+| `summary` | one line: what happened |
+| `next_actions` | 1–3 concrete follow-ups (command or file to touch next) |
+| `artifacts` | paths / IDs produced or touched |
 
-Apex lineage: CI green on main is the only acceptance evidence once git/CI exist (P6);
-until then the session log is the evidence surface.
+Example (validator output):
+
+```
+status: error
+summary: 2 of 31 files exceed 200-line cap
+next_actions: run src/cli/check-lines.ts after splitting specs/03; re-run registry validation
+artifacts: .agent/logs/builds/2026-01-01-linecheck.log
+```
+
+Harness-native tools already return structured results; this contract binds anything
+the framework itself executes or documents as a step. Anti-pattern (banned): output
+that says what happened but not what to do next.

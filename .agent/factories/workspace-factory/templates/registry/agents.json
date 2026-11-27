@@ -1,29 +1,50 @@
-# Profile — TEMPLATE (specialist contract)
-
-Copy this file to create a specialist role. A profile that cannot fill every section
-is not created. Specialists are added when a repeated need appears, never pre-built.
-
-```markdown
-# Profile — <name>
-
-Subclass of core/. Specialists are subagent-facing; they report to the taskmaster.
-
-## Owns
-- <one area or capability; no ownerless power>
-
-## Never
-- <the boundaries>
-
-## Inputs
-- Receives: SCOPE-LOCK (+ any STATUS context the taskmaster passes)
-- Allowed tools: <from registry/agents.json tools list>
-
-## Outputs
-- Sends: STATUS, ESCALATION, FINAL-REPORT (to the taskmaster only)
-
-## Done means
-- <the evidence a FINAL-REPORT must carry for this role>
-```
-
-Registration: add an entry to `.agent/registry/agents.json` with
-`status: "specialist"`, and a row in the profiles ownership table.
+{
+  "schema_version": 1,
+  "registry": "agents",
+  "roles": [
+    {
+      "id": "conceptualizer",
+      "name": "Conceptualizer",
+      "instructions": "../profiles/conceptualizer.md",
+      "model": "tier-1",
+      "stage": "01-navigate,02-plan",
+      "tools": ["read", "search", "edit", "journal"],
+      "disallowedTools": ["delete", "publish"],
+      "mcp": [],
+      "maxTurns": 20,
+      "memory": "project",
+      "receives": ["PLAN-READY", "STATUS", "ESCALATION", "FINAL-REPORT"],
+      "sends": ["SCOPE-LOCK", "APPROVAL"]
+    },
+    {
+      "id": "taskmaster",
+      "name": "Taskmaster",
+      "instructions": "../profiles/taskmaster.md",
+      "model": "tier-2",
+      "stage": "03-execute,04-verify",
+      "tools": ["read", "search", "edit", "journal", "rebuild"],
+      "disallowedTools": ["publish"],
+      "mcp": [],
+      "maxTurns": 40,
+      "memory": "task",
+      "receives": ["SCOPE-LOCK", "APPROVAL"],
+      "sends": ["PLAN-READY", "STATUS", "ESCALATION", "FINAL-REPORT"]
+    },
+    {
+      "id": "TEMPLATE",
+      "name": "Specialist template",
+      "instructions": "../profiles/TEMPLATE.md",
+      "model": "tier-3",
+      "stage": "03-execute",
+      "tools": ["read", "search"],
+      "disallowedTools": ["delete", "publish"],
+      "mcp": [],
+      "maxTurns": 20,
+      "memory": "task",
+      "receives": ["SCOPE-LOCK"],
+      "sends": ["STATUS", "ESCALATION", "FINAL-REPORT"],
+      "status": "template"
+    }
+  ],
+  "note": "Stamped from file-agent-framework. Fill conceptualizer/taskmaster profile files before first run (copy profiles/TEMPLATE.md pattern or write from scratch); model tiers resolve via the project's model config."
+}

@@ -1,8 +1,6 @@
-# INCIDENTS
+# ci-runs
 
-Append-only. One entry per notable failure:
-`failure / root cause / fix / derived rule`. The derived rule lands in `contracts/`
-or `core/constitution.md` in the same session, referenced from the entry.
+Append-only. One row per CI/remote run; result is success/failure, never "ok".
 
-| date | failure | root cause | fix | derived rule |
+| run# | date | branch | sha | result |
 |---|---|---|---|---|

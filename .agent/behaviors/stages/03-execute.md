@@ -1,23 +1,26 @@
-# Stage 02 — plan
+# Stage 03 — execute
 
-Goal: a scope-locked plan, approved before any mutation.
+Goal: make the approved changes, journaled, nothing more.
 
-Inputs: stated understanding from stage 01.
-Loads: `edit-protocol.md` (what changes will be allowed), `core/protocol.md`
-(message shapes).
+Inputs: active SCOPE-LOCK + approved plan.
+Loads: `edit-protocol.md` (binding), `recovery.md` (on any failure).
 
 Steps:
 
-1. Draft the SCOPE-LOCK: `objective`, `constraints[]`, `out_of_scope[]`,
-   `approvals_required[]`. Destructive/irreversible items MUST be listed here
-   (constitution rule 6).
-2. Produce the plan as steps with, per step: files touched, operation
-   (add/diff/append), and how it will be verified (the check + expected outcome).
-3. Send PLAN-READY (or, single-agent mode: write SCOPE-LOCK + plan into the session
-   log before executing — the contract survives without an orchestrator).
-4. Wait for APPROVAL. Amend on request; re-issue PLAN-READY after amendments.
+1. Work the plan steps in order. New files: create and journal (`op=add`). Existing
+   files: targeted replace (unique anchor) or unified diff — never shell editing
+   (`edit-protocol.md`).
+2. After every successful mutation, append the diff-log entry to
+   `logs/diff-log.jsonl` immediately — before any other file work (write-ahead
+   discipline, spec 03).
+3. Append work/error entries to `logs/journal.md` as you go (`work:` / `error:`
+   kinds).
+4. Durable steps: append `{stepId, status, result|error, ts}` records to the session
+   log so a resume can skip completed steps (spec 09).
+5. Drift beyond scope, or a destructive action not in the SCOPE-LOCK: stop,
+   ESCALATION with options (constitution rule 6).
 
-Outputs: active SCOPE-LOCK + approved plan, recorded in the session log.
+Outputs: changed tree + complete diff-log + journal entries.
 
-Exit criteria: scope locked, plan approved, gates named. Blocked? ESCALATION with
-≥2 options and a recommendation.
+Exit criteria: every plan step done or explicitly ESCALATED; every mutation
+journaled; no unscoped files touched.
