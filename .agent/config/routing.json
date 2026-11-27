@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "routes": [
+    {"when": "skill", "route": "DIRECT", "tokens": 0},
+    {"when": "path|heading", "route": "STAIR", "tokens": 400},
+    {"when": "relational", "route": "GRAPH", "tokens": 400},
+    {"when": "fallback", "route": "FUZZY", "tokens": 200}
+  ],
+  "default": "FUZZY",
+  "ceiling_tokens": 25000,
+  "per_role": {},
+  "note": "Rule table evaluated in order, first match wins, no LLM (spec 10). VECTOR cut: offline forbids an embeddings runtime. FUZZY = basename + heading-token substring over state/manifest.json."
+}
