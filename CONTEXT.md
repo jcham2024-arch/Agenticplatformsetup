@@ -5,7 +5,8 @@ files they describe (constitution rule 10). Built through P5 (commits 7223c9df,
 repaired 07ffd5b9); v2 ingestion (PLAN-2, specs 13–15, scaffolding) landed
 2026-11-27; P3-mem landed 2026-11-27 (memory tiers, ledger, spec-gap/loop
 workflows); P2′ + P4′ landed 2026-11-27 (integrator, prompts skeleton, cascade
-router, hydrator, fixtures); P5′→P6-alt pending (shell).
+router, hydrator, fixtures); P5′ landed 2026-11-27 (stdlib wiki builder,
+sidecars, compatibility matrix); P6-alt pending (shell).
 
 ## A. Always loaded (session start, in order)
 
@@ -33,7 +34,7 @@ router, hydrator, fixtures); P5′→P6-alt pending (shell).
 | memory/ (spec 13) | `README.md` (22), `working/README.md`, `episodic/README.md` + genesis + `index.json`, `semantic/README.md` + `L001…L006` |
 | ledger/ (spec 13) | `README.md` (event schema), `events.jsonl` (append-only, 5 backfilled entries) |
 | prompts/ (P2′, spec 15) | `graph/prompt-graph.json` (schema_version 1, 6 nodes/5 edges), `envelope/README.md` (14), `prefixes/README.md` + 3 role prefixes, `constraints.py` (ConstraintKey registry) |
-| tools/ (P4′, spec 15) | `README.md` (stdlib runtime), `router.py` (cascade, typed RouteDecision), `hydrator.py` (+ `constraints_shim.py`) — AUTHORED-NOT-RUN |
+| tools/ (P4′+P5′, spec 15) | `README.md` (stdlib runtime), `router.py` (cascade), `hydrator.py` (+ `constraints_shim.py`), `build_wiki.py` (HTML wiki + llms.txt, --check), `sidecars.py` (--check) — AUTHORED-NOT-RUN |
 | root of `.agent/` | `FRAMEWORK.json` (13, template tracking), `README.md` (15), `VERSION` (0.1.0) |
 
 ## C. Factory templates (`specs/08-factory.md`)
@@ -48,7 +49,7 @@ own CONTEXT.md.
 
 | Path | State |
 |---|---|
-| `.agent/logs/diff-log.jsonl` | 12+ entries (sc-0001…0004, fx-0001…0004, m3-0001…0004, p24-*) — append-only |
+| `.agent/logs/diff-log.jsonl` | 12+ entries (sc-*, fx-*, m3-*, p5-*) — append-only |
 | `.agent/logs/journal.md` | header only — work/error/lesson/decision entries |
 | `.agent/logs/ci-runs.md` | header + legend |
 | `.agent/logs/INCIDENTS.md` | header + legend |
@@ -62,6 +63,8 @@ own CONTEXT.md.
 | `.agent/state/README.md`, `state/snapshots/` | rebuild points, verified against diff-log |
 | `.agent/runs/README.md`, `runs/` | per-task `gate.json` / `resume.json` (durable) |
 | `tests/fixtures/routing/routing-50.json` | 50 routing queries + expected tier distribution (AUTHORED-NOT-RUN, gate 11) |
+| `.agent/prompts/docs-manifest.json` | wiki docs manifest (22 pages; manifest order = nav order, spec 11) |
+| `wiki/` (generated, P5′ builder output — not present until first run) | index.html + per-doc pages + search.json + llms.txt + llms-full.txt |
 
 ## F. Planning + specs (this build)
 
@@ -77,6 +80,7 @@ own CONTEXT.md.
 | `specs/_selfcheck-seed.md` | Edit-protocol dry-run artifact (P5 step 20) |
 | [docs/DIAGNOSTIC-P0.md](docs/DIAGNOSTIC-P0.md) | Phase-0 diagnostic: state vs upgrade tree, gaps, drifts fixed |
 | [docs/extension-points.md](docs/extension-points.md) | Canonical EP-1…EP-8 reference (open/paid seam) |
+| [docs/compatibility.md](docs/compatibility.md) | Framework↔Apex↔GemUi version matrix, 90-day MAJOR policy, release gates (P5′) |
 | [docs/adr/README.md](docs/adr/README.md) | ADR index (+ naming-mapping ADR-0002) |
 
 ## I. Repo scaffolding
