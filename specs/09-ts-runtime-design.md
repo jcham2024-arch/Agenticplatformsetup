@@ -1,10 +1,15 @@
-# Spec 09 — TS runtime design (research pass 2)
+# Spec 09 — TypeScript runtime design (P6 migration; revised by WA-APS-001)
 
 Design for the P6 TypeScript core, borrowing from seven TS agent systems: Mastra,
 VoltAgent, Vercel AI SDK, OpenAI Agents SDK JS, Inngest AgentKit, LangGraph.js, Claude
 Agent SDK TS. Principle: **everything collapses into files + a small TS core** — nothing
 here requires their runtimes (server workflows, vector stores, platform consoles are
 explicitly out of scope).
+
+> **P6-alt precedence (WA-APS-001 Flaw 1 fix):** the DEFAULT runtime is the Python
+> stdlib runtime (spec 15, P6-alt). This TypeScript runtime is a MIGRATION built
+> only when node/tsc are verified on device, and MUST be byte-identical to P6-alt
+> on every fixture. TS is never a prerequisite for the framework to function.
 
 ## Collapse map
 

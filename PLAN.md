@@ -1,6 +1,6 @@
 # PLAN — Base Agent Factory (`.agent/`)
 
-Status: plan + build specs + instructions. No framework files built yet.
+Status: P1–P5 built (main @ 07ffd5b9); superseded by [PLAN-2.md](PLAN-2.md) for tree/phases/acceptance/language — WA-APS-001 + WA-COMMERCIAL-001 ingested (2026-11-27).
 
 ## 1. Goal
 

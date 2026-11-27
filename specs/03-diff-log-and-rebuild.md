@@ -36,9 +36,10 @@ other file work continues. A crash between mutation and append leaves the file a
 the log; stage 04 verify detects this as a `before_sha` mismatch on the next entry and
 repairs by re-snapshotting (never by silently re-writing history).
 
-Run-state vs file-state (spec 09): the diff log is the file-state WAL; per-step run
-records live in the session log (`{stepId, status, result, ts}`), enabling durable-step
-replay — re-run a stage, skip steps with success records. Claude SDK's split (sessions
+Run-state vs file-state (revised by spec 13): the diff log is the FILE-state WAL;
+`.agent/ledger/events.jsonl` is the SESSION-state WAL (typed events, replayed by
+`tools/rebuild.py`). Per-step run records live in the session log (`{stepId,
+status, result, ts}`). A file mutation appears in both. Claude SDK's split (sessions
 persist conversation; file checkpointing persists files) matches this design.
 
 ## Rebuild-to-any-state

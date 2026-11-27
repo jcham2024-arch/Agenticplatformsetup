@@ -1,7 +1,9 @@
 # Spec 04 — Roles and message protocol
 
-Minimal role set per user decision: **conceptualizer + taskmaster**, plus TEMPLATE for
-future specialists. Specialists are added when a repeated need appears, never pre-built.
+Role set (revised by WA-APS-001 Flaw 4 fix): **conceptualizer + taskmaster +
+integrator**, plus TEMPLATE for future specialists. Specialists are added when a
+repeated need appears, never pre-built. Each profile ships as `.md` + `.yaml` pair
+(gate: 3+3 + TEMPLATE).
 
 ## Roles
 
@@ -16,14 +18,23 @@ future specialists. Specialists are added when a repeated need appears, never pr
 ### taskmaster (subagent-facing)
 - Planning, supervision, integration, synthesis. Never talks to the human directly;
   communicates through STATUS/ESCALATION messages the conceptualizer relays.
-- Executes stages 03 (execute) and 04 (verify) under an approved scope lock.
+- Executes stage 03 (execute) under an approved scope lock; hands outputs to the
+  integrator for stage 04 (verify).
 - Folds the dispatcher/manager role of the Alpha framework: one role plans, delegates,
-  and integrates; no separate manager profiles.
+  and integrates worker inputs; no separate manager profiles.
 
 ### TEMPLATE.md
 Contract for future specialists: name, owner, inputs, outputs, allowed tools, the two
 protocol messages it may send/receive. A profile that cannot fill the template is not
 created.
+
+### integrator (verification-facing, added by WA-APS-001)
+- Merges worker outputs, runs the verifier, owns the final acceptance check: reads
+  the diff log, runs checks, decides done-or-loop-back (the RUN-PROTOCOL discipline
+  previously overloaded onto taskmaster).
+- Owns the loop-detector response: `warning` logged, `halt` stops the session and
+  notifies the human (spec 15).
+- Smallest role, most critical: no delegation, no scope changes — verification only.
 
 Profiles subclass core/ (Layer Supertype): they inherit the constitution and runtime
 contract and add only role-specific behavior. Protocol messages are DTOs — transport
@@ -34,7 +45,8 @@ shapes at the boundary, never carrying domain logic.
 | Area | Owner |
 |---|---|
 | Human communication, scope, approvals | conceptualizer |
-| Plans, delegation, integration, verification | taskmaster |
+| Plans, delegation, dispatch | taskmaster |
+| Integration, verification, acceptance, loop response | integrator |
 | Rules/, stages/ content | taskmaster (edits via protocol below) |
 | logs/, benchmarks/ | taskmaster |
 | factory/, profiles/ | conceptualizer |
@@ -71,7 +83,13 @@ Rules:
    agent's self-discipline: the agent writes the SCOPE-LOCK and PLAN-READY content into
    the session log before executing. The contract survives without an orchestrator.
 
-## Why two roles hold up (evidence)
+## Why three roles hold up (evidence)
+
+WA-APS-001 Flaw 4: two roles make taskmaster a god-role (planning + supervision +
+integration + verification). The hierarchical-orchestration evidence splits manager
+(global planning, dispatch) from executor verification: taskmaster decomposes and
+dispatches; integrator merges, verifies, and gates on acceptance. RUN-PROTOCOL
+discipline lives in the integrator.
 
 Anthropic's orchestrator-workers pattern: one role decomposes and delegates, workers
 execute, results synthesize — fits multi-file work; strong systems add exactly what this

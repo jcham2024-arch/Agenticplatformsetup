@@ -80,12 +80,24 @@ a directory or tar via file tools — no network, no git.
 6. Router config (spec 10): rule table stays default; the graph source points at
    Apex's CONTEXT.md-indexed docs (phase packages, specs, ADRs) — project config in
    `.agent/config/` Local section, not core.
-7. Roles: default 2; Apex adds specialist profiles (coder, reviewer) via TEMPLATE
-   when its benchmarks justify them.
+7. Roles: default 3 (conceptualizer, taskmaster, integrator); Apex adds specialist
+   profiles (coder, reviewer) via TEMPLATE when its benchmarks justify them.
 8. Wiki: generate `wiki/` from Apex docs (build-wiki step) — humans get the HTML view
    of CONTEXT.md-indexed files.
 9. Verify with the child checks (spec 08): ≤200 lines everywhere, CONTEXT.md complete,
    constitution loads, diff-log exists, gate files empty.
+
+## Extension points and portability (added by WA-COMMERCIAL-001)
+
+The Apex instantiation implements the framework's extension points EP-1…EP-8
+(`docs/extension-points.md`, spec 14) — it never modifies core and never forks.
+Merge-specific rules: paid files live under `.agent/.enterprise/` (excluded from
+open-source scans, never deleted); paid ledger events are namespaced (`apex.*`,
+`gemui.*`) and preserved-then-ignored by open source; `wa export --format=open-
+source` produces a workspace the open-source bootstrap reads with zero loss, and
+the upgrade/downgrade fixtures (WA-COMMERCIAL §5.3) are release gates on BOTH
+sides. `docs/compatibility.md` (P5′) records the framework↔Apex version matrix
+and the 90-day MAJOR migration policy.
 
 ## What must NOT happen
 

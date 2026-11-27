@@ -3,9 +3,17 @@
 ## State
 
 - Workspace: AGENT (`/storage/emulated/0/AGENT`), file-tools-only session (no shell).
-- Cloud home: github.com/jcham2024-arch/Agenticplatformsetup (`main` @ 36aebaf —
-  plan + specs + instructions; the built framework below is NOT yet pushed).
-- Execution record: `.superpowers/sdd/BUILD-STEPS/progress.md` (SDD ledger).
+- Cloud home: github.com/jcham2024-arch/Agenticplatformsetup — `main` @ **07ffd5b9**
+  (P1–P5 build `7223c9df`, blob/path repair `07ffd5b9`, v2 ingestion in progress).
+- Execution record: `.agent/logs/sessions/2026-11-26-p1-p5-build.md` + git history.
+  (The SDD ledger `.superpowers/sdd/BUILD-STEPS/progress.md` was lost in a local
+  workspace rewind at 2026-11-27T01:08:47Z; commits are the record now.)
+- 2026-11-27 events: external repo review caught sha-rotated blob/path assignments
+  in `7223c9df` (root + ~20 framework files held neighboring content) → repaired in
+  `07ffd5b9` (verified by raw-content fetches); workspace rewind deleted local
+  `.agent/` + root contract files → CONTEXT/HANDOFF restored from file-history,
+  remote is canonical; WA-APS-001 + WA-COMMERCIAL-001 ingested (PLAN-2.md, specs
+  13–15, BUILD-STEPS §v2, scaffolding).
 
 ## Committed Changes (built this session)
 
@@ -26,9 +34,11 @@
 | P6 TypeScript `src/` | blocked | specs 01+09 (domain/repositories/services/cli) |
 | P6 validators + generators | blocked | check-lines, build-graph, build-wiki (+llms.txt), framework-sync, stamp |
 | P6 hooks + gate watcher | blocked | edit-protocol enforcement at tool boundary |
-| Push framework to GitHub | awaiting operator | built tree per CONTEXT.md (~75 files) via Git Data API (same method as 36aebaf) |
+| P1′ scaffolding | done this pass | docs/extension-points.md, LICENSE, CHANGELOG, CONTRIBUTING, .gitignore, adr/0001+index, ci.yml (authored) |
+| P3-mem → P6-alt | pending | per BUILD-STEPS §v2; gates authored, execute when shell/CI exists |
 | registry/models.json tiers | open | placeholders `unassigned` until operator picks models |
-| skills library | open | starts empty per PLAN §9 recommendation |
+| skills library | open | starts empty — settled (PLAN-2 §7, rationale in README/CONTRIBUTING) |
+| 4 instruction MDs not attached | open | ROUTER-EXECUTOR-REVISION, DEFAULT-STATE-PUNCHLIST, APEX-VERIFICATION-HARDENING, PROJECT-FAMILY-ARCHITECTURE — attach before P4′/P5′ if they change the router/executor split |
 
 ## Unresolved Issues
 

@@ -1,7 +1,9 @@
 # CONTEXT.md — authoritative index
 
 "**Not listed here = not authority.**" Index updates land in the same change as the
-files they describe (constitution rule 10). Built through P5; P6 pending (shell).
+files they describe (constitution rule 10). Built through P5 (commits 7223c9df,
+repaired 07ffd5b9); v2 ingestion (PLAN-2, specs 13–15, scaffolding) landed
+2026-11-27; P6/P6-alt pending (shell).
 
 ## A. Always loaded (session start, in order)
 
@@ -59,11 +61,26 @@ own CONTEXT.md.
 | File | Purpose |
 |---|---|
 | [PLAN.md](PLAN.md) | Goal, reviewed systems, research evidence, tree, phases P1–P6, acceptance, OOP model, language policy |
-| [specs/README.md](specs/README.md) | Spec index (12 specs) |
+| [PLAN-2.md](PLAN-2.md) | **Revised build plan** (supersedes PLAN §5/§7/§8/§11): WA-APS-001 + WA-COMMERCIAL-001 ingestion, phase order, hard invariants, commercial boundary |
+| [specs/README.md](specs/README.md) | Spec index (15 specs) |
 | `specs/01…12` | framework, edit-protocol, diff-log+rebuild, roles+protocol, constitution draft, observation+recovery, logging+benchmarks, factory, TS runtime, context routing, documentation, Apex merge |
-| [instructions/BUILD-STEPS.md](instructions/BUILD-STEPS.md) | Ordered build steps P1–P6 (22–27 = P6, deferred) |
+| `specs/13…15` | memory+ledger (tiered memory, events.jsonl), extension points (EP-1…8, portability), Python stdlib runtime (P6-alt) |
+| [instructions/BUILD-STEPS.md](instructions/BUILD-STEPS.md) | Ordered build steps P1–P6 + §v2 remaining phases (P1′→P3-mem→P2′→P4′→P5′→P6-alt→P6→P7) |
 | [HANDOFF.md](HANDOFF.md) | State transfer: built changes, what remains, unresolved, next-agent notes |
 | `specs/_selfcheck-seed.md` | Edit-protocol dry-run artifact (P5 step 20) |
+| [docs/DIAGNOSTIC-P0.md](docs/DIAGNOSTIC-P0.md) | Phase-0 diagnostic: state vs upgrade tree, gaps, drifts fixed |
+| [docs/extension-points.md](docs/extension-points.md) | Canonical EP-1…EP-8 reference (open/paid seam) |
+| [docs/adr/README.md](docs/adr/README.md) | ADR index (+ naming-mapping ADR-0002) |
+
+## I. Repo scaffolding
+
+| File | Purpose |
+|---|---|
+| [LICENSE](LICENSE) | MIT (WA-COMMERCIAL §1.1) |
+| [CHANGELOG.md](CHANGELOG.md) | Keep-a-Changelog; semver per PLAN-2 §5 |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Boundary rules (paid features → paid repo), edit protocol, CI |
+| [.gitignore](.gitignore) | Generated surfaces, scratch, secrets, per-machine layer |
+| [.github/workflows/ci.yml](.github/workflows/ci.yml) | lint / test / build / verify / no-paid-leakage / extension-points-conformance |
 
 ## G. Children
 

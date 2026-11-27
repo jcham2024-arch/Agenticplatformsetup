@@ -35,6 +35,18 @@ deterministic FUZZY fallback cover the real cases.
   Ships with one self-check (known query → expected file); an untested branch is
   unfinished logic.
 
+## Cascade middle tier (added by WA-APS-001 Addition 1)
+
+The 2-tier table above gains a deterministic middle tier — a keyword-weighted
+scoring function in `tools/router.py` (NOT an LLM): tier 1 rules (confidence 1.0)
+→ tier 2 classifier (confidence = weighted score) → tier 3 FUZZY only when
+confidence < 0.6, logging a `router_ambiguous` ledger event with the query and the
+chosen fallback. Every route emits a typed `RouteDecision` (invariant 3).
+
+Gate: 50 fixtures in `tests/fixtures/routing/` — rules ≥60%, classifier ≥30% of
+the remainder, FUZZY <10%. Executed at P4′/CI (authored-then-run per
+verification.md).
+
 ## Node model (state/, generated)
 
 `state/graph.json` + `state/manifest.json` are generated from the CONTEXT.md-indexed

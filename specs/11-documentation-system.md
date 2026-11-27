@@ -37,8 +37,10 @@ same-directory convention.
 - `wiki/` = generated HTML from the framework's markdown (specs/, core/, contracts/,
   behaviors/, profiles/, PLAN.md). Human-facing: project owners read this, not the
   tree.
-- One generator only (Alpha had two — cut): P6 `src/cli/build-wiki.ts` (manual
-  template-based build until P6). Manifest-driven, no auto-discovery: the docs
+- One generator only (Alpha had two — cut): **`tools/build_wiki.py`, stdlib-only,
+  lands at P5′** (WA-APS-001 Flaw 2 fix — the wiki gate no longer waits for P6);
+  the TypeScript `src/cli/build-wiki.ts` (P6) is a performance rewrite of the same
+  contract, not a new capability. Manifest-driven, no auto-discovery: the docs
   manifest lists `{layer, id, title, src, page, summary?}` — manifest order is nav
   order. Output: `wiki/index.html` (nav grouped by layer, client-side search over
   `wiki/search.json`, matched pages fetched on demand) + one page per source doc,

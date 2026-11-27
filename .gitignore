@@ -1,0 +1,22 @@
+# Generated / regenerable surfaces (never hand-edited; rebuild instead)
+.wiki/
+.context/
+.agent/state/graph.json
+.agent/state/manifest.json
+
+# Runtime scratch
+__pycache__/
+*.pyc
+node_modules/
+dist/
+
+# Local secrets (constitution rule 13)
+.agent/.env
+.env
+
+# Raw build output (summaries stay tracked; raw logs do not)
+logs/builds/*
+!.gitkeep
+
+# Per-machine override layer (spec 12)
+.agent/local/

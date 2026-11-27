@@ -1,5 +1,10 @@
 # Build instructions — `.agent/` base agent factory
 
+> **v2 (2026-11-27):** P1–P5 below are EXECUTED (main @ 07ffd5b9). The phase order
+> for remaining work is superseded by **§v2 at the bottom** (WA-APS-001 +
+> WA-COMMERCIAL-001 ingestion; PLAN-2.md §3). Steps 22–27 (old P6) are folded
+> into P6/P6-alt there.
+
 Ordered steps. Each step names files to create, what they must contain, and how to
 verify. Work top-to-bottom; do not skip ahead. Files ≤200 lines; split with named
 parts and cross-references if longer.
@@ -102,3 +107,94 @@ Acceptance for P4: the template list in workspace-factory/README.md matches the 
 - Every file created gets a CONTEXT.md entry in the same change.
 - Existing-file changes during the build itself follow `specs/02-edit-protocol.md`
   (diff or append), so the builder obeys its own rule from the first edit.
+
+## v2 — remaining phases (WA-APS-001 + WA-COMMERCIAL-001; PLAN-2.md §3)
+
+Execute in this order. Gates are AUTHORED in this pass and EXECUTE when shell/CI is
+available (`.agent/contracts/verification.md` — never claim a gate passes without
+running it). Each gate blocks the next phase.
+
+### P1′ — seed contract + repo scaffolding
+
+1. `docs/extension-points.md` (canonical EP-1…EP-8 doc, five artifacts each — spec 14).
+2. `LICENSE` (MIT), `CHANGELOG.md`, `CONTRIBUTING.md` ("paid features go to the paid
+   repo"), `.gitignore` (`.wiki/`, `.context/`, `__pycache__/`, `logs/builds/*`,
+   keep `.gitkeep`).
+3. `docs/adr/0001-record-architecture-decisions.md` + `docs/adr/README.md` (index;
+   every spec change after P3 gets an ADR).
+4. `.github/workflows/ci.yml`: jobs `lint` (markdown lint + JSON schema validation),
+   `test` (stdlib Python), `build` (bootstrap from clean dir), `verify`
+   (tools/verify.py acceptance), `no-paid-leakage` (grep gate, spec 14), and
+   `extension-points-conformance` (spec 14 gate 1). Authored now; runs on GitHub.
+
+Gate: CI file defines all six jobs; no-paid-leakage greps clean on the current tree.
+
+### P3-mem — memory tiers + event ledger (spec 13)
+
+5. `.agent/memory/{working,episodic,semantic}/` + READMEs; episodic `index.json`
+   (schema_version 1, SHA chain); ≥5 semantic lessons seeded from the P1–P5 record
+   (logs/sessions/2026-11-26-p1-p5-build.md is lesson source #1).
+6. `.agent/ledger/events.jsonl` (append-only, 11 event types incl. `spec_gap`) +
+   `ledger/README.md`; backfill one `session_start`…`session_end` pair for the
+   P1–P5 build referencing the session summary (journal backfill, marked as such).
+7. `behaviors/workflows/handling-a-spec-gap.md` (stop protocol; constitution
+   invariant 6) + `contracts/spec-gap.md`? No — the protocol lives in the workflow;
+   spec 13 §ledger carries the schema.
+
+Gate (authored): events schema validates; episodic chain verifies; ≥5 lessons parse.
+
+### P2′ — third role + prompts skeleton
+
+8. `profiles/integrator.md` + `integrator.yaml`; `.yaml` companions for
+   conceptualizer/taskmaster (gate: 3×(.md+.yaml) + TEMPLATE pair).
+9. `registry/agents.json` gains the integrator entry (diff); ownership table gains
+   the integrator row (diff).
+10. `prompts/` skeleton: `graph/prompt-graph.json` (schema_version 1),
+    `envelope/README.md`, `prefixes/README.md`, `constraints.py` (ConstraintKey
+    registry, stdlib).
+11. `behaviors/workflows/handling-a-loop.md` (integrator response: warning → log,
+    halt → stop + notify).
+
+Gate: no role owns >40% of engine areas; profiles reference only existing contracts.
+
+### P4′ — cascade router + hydrator
+
+12. `tools/router.py` (3 tiers per spec 15; typed `RouteDecision`; 0 LLM) +
+    `config/routing.json` gains the classifier tier (`schema_version` 2, additive).
+13. `tools/hydrator.py` (deterministic assembly; rejects requests without a
+    RouteDecision; 0 tokens).
+14. `tests/fixtures/routing/` — 50 queries with expected tiers.
+
+Gate (authored): fixture table + expected distribution (rules ≥60%, classifier
+≥30% of remainder, FUZZY <10%).
+
+### P5′ — stdlib wiki + compatibility
+
+15. `tools/build_wiki.py` (manifest-driven HTML + llms.txt, spec 11 contract) +
+    `tools/sidecars.py` (`--check`).
+16. `docs/compatibility.md` (framework↔Apex↔GemUi matrix; 90-day MAJOR policy).
+17. CONTEXT.md / HANDOFF.md refresh (index every new file; state = this plan).
+
+Gate (authored): `build_wiki.py --check` defined; manifest covers all docs.
+
+### P6-alt — runtime + fixtures (spec 15)
+
+18. `bootstrap.py` (clean-copy entry; seed validation; wiki build; readiness print).
+19. `tools/loop_detector.py` (4 signals + lexicon) and `tests/fixtures/loops/`
+    (10 sessions; precision ≥0.8 gate).
+20. `tools/rebuild.py` (`--from-events`; 5 fixtures byte-identical) +
+    `tests/fixtures/rebuild/`.
+21. `tools/verify.py` (acceptance script; PLAN-2 §6 items 1–15) +
+    `tests/fixtures/export/` (upgrade/downgrade fixtures per WA-COMMERCIAL §5.3).
+22. `examples/` — 3 worked examples running end-to-end via bootstrap.
+23. EP conformance tests for the reference implementations (EP-2/4/5/7/8 open-source
+    side; EP-1/3/6 stubs) — spec 14 gate.
+
+Gate (authored, RUN when shell/CI exists): every fixture command + expected exit
+recorded in the session log; nothing claimed passing before a real run.
+
+### P6 / P7
+
+24. P6 = TypeScript migration, byte-identical to P6-alt on all fixtures (spec 09).
+25. P7 = Apex instantiation — PAID side; out of scope for this repo; recorded in
+    `docs/compatibility.md`.

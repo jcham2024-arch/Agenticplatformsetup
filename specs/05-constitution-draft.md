@@ -52,6 +52,19 @@ failures, reading protocol, stop triggers). Final wording set in build step P1-3
     defaulted; a breaking change bumps the version and ships a `core/migrations/`
     step.
 
+## Runtime invariants (WA-APS-001 §3.4; enforced by the P6-alt verifier)
+
+1. No suppression: no `# noqa`, `# type: ignore`, skipped checks, threshold lowering.
+2. No fabricated tool results — every `tool_result` carries a real exit code/output.
+3. No routing without a typed `RouteDecision`; prose routing is a bug.
+4. No prose handoffs between agents — agent-facing messages are typed JSON.
+5. No state without a ledger event (`ledger/events.jsonl`, spec 13) — if it is not
+   in the ledger, it did not happen.
+6. No spec gap without a stop — ambiguity ⇒ `spec_gap` event + stop, never a guess.
+7. No loop without detection — the detector runs every turn; `halt` stops the
+   session for the human (lexicon + signals in spec 15).
+8. No sidecar drift — `sidecars.py --check` in CI; every >40-line source has a sidecar.
+
 ## Tone
 
 Terse, factual, no emoji. Fragments fine. Code, paths, commands, numbers verbatim.

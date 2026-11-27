@@ -1,0 +1,75 @@
+# CI for Agenticplatformsetup (open source, MIT).
+# Authored 2026-11-27 as part of P1' (WA-APS-001 Flaw 5). Jobs `test`, `build`,
+# `verify` exercise docs fixtures until the P6-alt stdlib runtime (tools/) lands;
+# they tighten automatically as fixtures are added (no workflow edits needed).
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    name: lint (markdown + JSON schema)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate JSON files carry schema_version and parse
+        run: |
+          python3 - <<'EOF'
+          import json, glob, sys
+          bad = []
+          for p in glob.glob('**/*.json', recursive=True):
+              if '.git/' in p: continue
+              try:
+                  data = json.load(open(p))
+              except Exception as e:
+                  bad.append(f'{p}: parse error: {e}'); continue
+              if isinstance(data, dict) and 'schema_version' not in data:
+                  bad.append(f'{p}: missing schema_version')
+          print('\n'.join(bad) if bad else 'all json ok')
+          sys.exit(1 if bad else 0)
+          EOF
+
+  test:
+    name: test (stdlib python fixtures)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tests -p '*_test.py' -v
+
+  build:
+    name: build (bootstrap from clean dir)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir /tmp/clean && cp -r .agent /tmp/clean/ && cd /tmp/clean
+          python3 .agent/bootstrap.py
+
+  verify:
+    name: verify (acceptance script)
+    runs-on: ubuntu-latest
+    needs: [lint, test]
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .agent/tools/verify.py
+
+  no-paid-leakage:
+    name: no-paid-leakage (MIT boundary)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: grep for paid code branches (doc references allowed)
+        run: |
+          # failure = code branches mentioning paid products or license gating
+          ! grep -rniE "if .*(licensed|enterprise)|apex\.[a-z]+\(|gemui\.[a-z]+\(" .agent/ tools/ 2>/dev/null
+
+  extension-points-conformance:
+    name: extension-points-conformance (spec 14)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tests/extension_points -p '*_test.py' -v
