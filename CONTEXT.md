@@ -2,11 +2,11 @@
 
 "**Not listed here = not authority.**" Index updates land in the same change as the
 files they describe (constitution rule 10). Built through P5 (commits 7223c9df,
-repaired 07ffd5b9); v2 ingestion (PLAN-2, specs 13–15, scaffolding) landed
-2026-11-27; P3-mem landed 2026-11-27 (memory tiers, ledger, spec-gap/loop
-workflows); P2′ + P4′ landed 2026-11-27 (integrator, prompts skeleton, cascade
-router, hydrator, fixtures); P5′ landed 2026-11-27 (stdlib wiki builder,
-sidecars, compatibility matrix); P6-alt pending (shell).
+repaired 07ffd5b9); v2 ingestion (PLAN-2, specs 13–15, scaffolding) 2026-11-27;
+P3-mem (memory tiers, ledger, workflows); P2′ (integrator, prompts skeleton); P4′
+(cascade router, hydrator, fixtures); P5′ (stdlib wiki, sidecars, compatibility);
+P6-alt (bootstrap, rebuild, loop detector, verify, examples, EP conformance) — all
+landed 2026-11-27. Remaining: gate RUNS (shell/CI), P6 TS migration, P7 paid side.
 
 ## A. Always loaded (session start, in order)
 
@@ -33,8 +33,9 @@ sidecars, compatibility matrix); P6-alt pending (shell).
 | config/ | `routing.json` (20, rule table + classifier tier, schema_version 2), `.env.example` (8) |
 | memory/ (spec 13) | `README.md` (22), `working/README.md`, `episodic/README.md` + genesis + `index.json`, `semantic/README.md` + `L001…L006` |
 | ledger/ (spec 13) | `README.md` (event schema), `events.jsonl` (append-only, 5 backfilled entries) |
-| prompts/ (P2′, spec 15) | `graph/prompt-graph.json` (schema_version 1, 6 nodes/5 edges), `envelope/README.md` (14), `prefixes/README.md` + 3 role prefixes, `constraints.py` (ConstraintKey registry) |
-| tools/ (P4′+P5′, spec 15) | `README.md` (stdlib runtime), `router.py` (cascade), `hydrator.py` (+ `constraints_shim.py`), `build_wiki.py` (HTML wiki + llms.txt, --check), `sidecars.py` (--check) — AUTHORED-NOT-RUN |
+| prompts/ (P2′, spec 15) | `graph/prompt-graph.json` (schema_version 1, 6 nodes/5 edges), `envelope/README.md` (14), `prefixes/README.md` + 3 role prefixes, `constraints.py` (ConstraintKey registry), `docs-manifest.json` (22 wiki pages) |
+| tools/ (P4′–P6-alt, spec 15) | `README.md` (stdlib runtime), `router.py` (cascade), `hydrator.py` (+ `constraints_shim.py`), `build_wiki.py` (wiki + llms.txt, --check), `sidecars.py` (--check), `rebuild.py` (ledger→state + diff-log replay), `loop_detector.py` (4 signals), `verify.py` (acceptance script) |
+| `.agent/bootstrap.py` (P6-alt) | drop-in entry: seed validation + wiki build + readiness print |
 | root of `.agent/` | `FRAMEWORK.json` (13, template tracking), `README.md` (15), `VERSION` (0.1.0) |
 
 ## C. Factory templates (`specs/08-factory.md`)
@@ -49,22 +50,26 @@ own CONTEXT.md.
 
 | Path | State |
 |---|---|
-| `.agent/logs/diff-log.jsonl` | 12+ entries (sc-*, fx-*, m3-*, p5-*) — append-only |
+| `.agent/logs/diff-log.jsonl` | 12+ entries (sc-*, fx-*, m3-*, p5-*, p6-*) — append-only |
 | `.agent/logs/journal.md` | header only — work/error/lesson/decision entries |
 | `.agent/logs/ci-runs.md` | header + legend |
 | `.agent/logs/INCIDENTS.md` | header + legend |
 | `.agent/logs/sessions/2026-11-26-p1-p5-build.md` | P1–P5 build session summary |
 | `.agent/logs/builds/` | created at first build/check output |
 
-## E. State + runs + tests (regenerable / durable / fixtures)
+## E. State + runs + tests + examples
 
 | Path | Purpose |
 |---|---|
 | `.agent/state/README.md`, `state/snapshots/` | rebuild points, verified against diff-log |
 | `.agent/runs/README.md`, `runs/` | per-task `gate.json` / `resume.json` (durable) |
-| `tests/fixtures/routing/routing-50.json` | 50 routing queries + expected tier distribution (AUTHORED-NOT-RUN, gate 11) |
-| `.agent/prompts/docs-manifest.json` | wiki docs manifest (22 pages; manifest order = nav order, spec 11) |
-| `wiki/` (generated, P5′ builder output — not present until first run) | index.html + per-doc pages + search.json + llms.txt + llms-full.txt |
+| `tests/fixtures/routing/routing-50.json` | 50 routing queries + expected distribution (AUTHORED-NOT-RUN, gate 11) |
+| `tests/extension_points/ep_conformance_test.py` | EP-1…EP-8 conformance suite (spec 14; CI job) |
+| `tests/README.md` | fixtures + suites map (gates 11–13, export fixtures) |
+| `examples/1-orient-and-plan.md` | cold entry → SCOPE-LOCK → stop (spec 05/01/04) |
+| `examples/2-edit-with-journaling.md` | diff/append + diff-log + rebuild drill (spec 02/03/15) |
+| `examples/3-loop-caught-and-stopped.md` | loop signals → halt → human fixes spec (spec 15/04, invariant 7) |
+| `wiki/` (generated at first bootstrap run — gitignored regenerated state) | index.html + pages + search.json + llms.txt |
 
 ## F. Planning + specs (this build)
 

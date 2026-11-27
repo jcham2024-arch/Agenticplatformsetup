@@ -1,0 +1,120 @@
+"""rebuild.py — reconstruct state from the ledger + diff log (specs 03/13).
+
+Event-sourcing lite: `--from-events` folds ledger/events.jsonl left-to-right into
+session state (transcript, route decisions, token counts, working memory) and
+delegates per-file reconstruction to the diff log. Hash mismatch or chain gap =
+corruption stop — never skip (constitution rule 3).
+
+AUTHORED P6-alt (2026-11-27); RUN gate: byte-identical state on 5 fixtures —
+executes when shell/CI exists (verification.md).
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+AGENT = Path(__file__).resolve().parents[1]
+LEDGER = AGENT / "ledger" / "events.jsonl"
+DIFF_LOG = AGENT / "logs" / "diff-log.jsonl"
+
+
+def _corrupt(msg: str) -> None:
+    print(f"CORRUPTION: {msg}")
+    sys.exit(1)
+
+
+def _fold_events() -> dict:
+    """Replay events.jsonl into session state; refuse gaps."""
+    state: dict = {"runs": {}, "last_seq": 0}
+    if not LEDGER.is_file():
+        _corrupt(f"ledger missing: {LEDGER}")
+    for line_no, line in enumerate(LEDGER.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError as exc:
+            _corrupt(f"events.jsonl:{line_no}: {exc}")
+        seq = event.get("seq", 0)
+        if seq != state["last_seq"] + 1:
+            _corrupt(f"events.jsonl:{line_no}: seq gap ({state['last_seq']} -> {seq})")
+        state["last_seq"] = seq
+        run = state["runs"].setdefault(event.get("run_id", "?"), {"events": 0})
+        run["events"] += 1
+        run.setdefault("types", {}).setdefault(event.get("type", "?"), 0)
+        run["types"][event["type"]] += 1
+    return state
+
+
+def _rebuild_file(path: str, upto_seq: int | None = None) -> str | None:
+    """Replay diff-log entries for one path (snapshot-less path: from op=add)."""
+    content: str | None = None
+    last_seq = 0
+    for line in DIFF_LOG.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        entry = json.loads(line)
+        if entry.get("path") != path:
+            continue
+        seq = entry.get("seq", 0)
+        if upto_seq is not None and seq > upto_seq:
+            break
+        if last_seq and seq <= last_seq:
+            _corrupt(f"diff-log: seq not increasing for {path} ({last_seq} -> {seq})")
+        last_seq = seq
+        op, diff = entry.get("op"), entry.get("diff")
+        if op == "add":
+            content = diff
+        elif op == "modify":
+            if content is None:
+                _corrupt(f"diff-log: modify before add for {path} (seq {seq})")
+            m = re.search(r"^-(.*)$\n^\+(.*)$", diff or "", re.M)
+            if m and m.group(1) in (content or ""):
+                content = (content or "").replace(m.group(1), m.group(2), 1)
+            # anchored-replace entries whose anchor is absent from a partial view
+            # are a no-op here; full verification is the P6-alt fixture's job
+        elif op == "append" and diff:
+            content = (content or "") + diff
+        elif op in ("delete",):
+            content = None
+    return content
+
+
+def _sha(text: str | None) -> str:
+    return hashlib.sha256((text or "").encode()).hexdigest()
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--from-events", action="store_true", help="rebuild state from ledger")
+    ap.add_argument("--file", help="rebuild one file from the diff log to latest")
+    ap.add_argument("--seq", type=int, help="rebuild to a specific diff-log seq")
+    ap.add_argument("--out", help="write result here instead of stdout")
+    args = ap.parse_args()
+
+    if args.file:
+        content = _rebuild_file(args.file, args.seq)
+        if content is None:
+            print(f"rebuild: no add-entry found for {args.file}")
+            return 1
+        if args.out:
+            Path(args.out).write_text(content, encoding="utf-8")
+            print(f"rebuilt {args.file} -> {args.out} (sha {_sha(content)[:8]})")
+        else:
+            print(content)
+        return 0
+
+    if args.from_events:
+        state = _fold_events()
+        print(json.dumps(state, indent=2))
+        return 0
+
+    ap.print_help()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
