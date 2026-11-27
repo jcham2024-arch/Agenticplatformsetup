@@ -4,7 +4,8 @@
 
 - Workspace: AGENT (`/storage/emulated/0/AGENT`), file-tools-only session (no shell).
 - Cloud home: github.com/jcham2024-arch/Agenticplatformsetup — `main` @ **07ffd5b9**
-  (P1–P5 build `7223c9df`, blob/path repair `07ffd5b9`, v2 ingestion in progress).
+  (P1–P5 build `7223c9df`, blob/path repair `07ffd5b9`, v2 ingestion + P3-mem in
+  progress).
 - Execution record: `.agent/logs/sessions/2026-11-26-p1-p5-build.md` + git history.
   (The SDD ledger `.superpowers/sdd/BUILD-STEPS/progress.md` was lost in a local
   workspace rewind at 2026-11-27T01:08:47Z; commits are the record now.)
@@ -13,7 +14,8 @@
   `07ffd5b9` (verified by raw-content fetches); workspace rewind deleted local
   `.agent/` + root contract files → CONTEXT/HANDOFF restored from file-history,
   remote is canonical; WA-APS-001 + WA-COMMERCIAL-001 ingested (PLAN-2.md, specs
-  13–15, BUILD-STEPS §v2, scaffolding).
+  13–15, BUILD-STEPS §v2, scaffolding); P3-mem executed (memory tiers, ledger,
+  spec-gap/loop workflows).
 
 ## Committed Changes (built this session)
 
@@ -24,6 +26,7 @@
 | 3 | P3 state + logs | `logs/` (4 files + `sessions/`; `builds/` lands at first build output), `state/` (2), `runs/` (2), `benchmarks/` (2), `config/routing.json`, `FRAMEWORK.json`, `.env.example` |
 | 4 | P4 factories | `workspace-factory/` (README + 18 templates), `role-factory/README.md` |
 | 5 | P5 verification | `CONTEXT.md`, edit dry run (`specs/_selfcheck-seed.md` + diff-log sc-0001…0004), session summary, this file |
+| 6 | P3-mem (v2) | `memory/` 3 tiers + 6 lessons + episodic chain, `ledger/events.jsonl` (backfilled), spec-gap + loop workflows (BUILD-STEPS §v2 steps 5–7) |
 
 ## What Remains
 
@@ -35,10 +38,11 @@
 | P6 validators + generators | blocked | check-lines, build-graph, build-wiki (+llms.txt), framework-sync, stamp |
 | P6 hooks + gate watcher | blocked | edit-protocol enforcement at tool boundary |
 | P1′ scaffolding | done this pass | docs/extension-points.md, LICENSE, CHANGELOG, CONTRIBUTING, .gitignore, adr/0001+index, ci.yml (authored) |
-| P3-mem → P6-alt | pending | per BUILD-STEPS §v2; gates authored, execute when shell/CI exists |
+| P3-mem | done this pass | memory/ 3 tiers (6 lessons seeded, episodic genesis + chain index), ledger/events.jsonl (5 backfilled entries), handling-a-spec-gap.md + handling-a-loop.md; gates: 1–3 met, 4–5 authored (spec 13) |
+| P2′ → P6-alt | pending | per BUILD-STEPS §v2; gates authored, execute when shell/CI exists |
 | registry/models.json tiers | open | placeholders `unassigned` until operator picks models |
 | skills library | open | starts empty — settled (PLAN-2 §7, rationale in README/CONTRIBUTING) |
-| 4 instruction MDs not attached | open | ROUTER-EXECUTOR-REVISION, DEFAULT-STATE-PUNCHLIST, APEX-VERIFICATION-HARDENING, PROJECT-FAMILY-ARCHITECTURE — attach before P4′/P5′ if they change the router/executor split |
+| 4 instruction MDs not attached | open | ROUTER-EXECUTOR-REVISION, DEFAULT-STATE-PUNCHLIST, APEX-VERIFICATION-HARDENING, PROJECT-FAMILY-ARCHITECTURE — attach before P4′/P5′ if they change the router/executor split. Searched 2026-11-27: no newDocs/ or family-architecture doc found in WorkspaceAlpha/Apex/Brain/AGENT — needs operator pointer or attachment |
 
 ## Unresolved Issues
 
@@ -48,8 +52,9 @@
 2. diff-log fingerprints use bytes/lines, not sha256 (no shell). Corrections live in
    sc-0004; schema treats `uncomputed:offline` as an error until P6 — accepted,
    ledgered.
-3. `plans` stale refs fixed pre-build (duplicate step 17, path renames) — pushed
-   fix not yet re-synced to GitHub (repo has pre-fix BUILD-STEPS/PLAN).
+3. Local workspace `.agent/` tree was lost to the rewind; the remote is canonical —
+   restore locally (file_history or remote sync) before any local in-place work on
+   framework files.
 
 ## Notes for Next Agent
 

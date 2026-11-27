@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "head": "run-2026-11-26-p1-p5",
+  "entries": [
+    {
+      "run_id": "run-2026-11-26-p1-p5",
+      "ts": "2026-11-26T20:00:00Z",
+      "sha": "uncomputed:offline",
+      "fp": { "bytes": 910, "lines": 20 },
+      "prev_run_id": null,
+      "prev_sha": "genesis",
+      "summary_ref": ".agent/memory/episodic/2026-11-26-p1-p5-build.md",
+      "backfill": true
+    }
+  ],
+  "note": "Chain head. sha values are 'uncomputed:offline' until tools/rebuild.py (P6-alt) computes real SHA-256; fp (bytes/lines) is the offline fingerprint. Broken chain = corruption stop (constitution rule 3)."
+}

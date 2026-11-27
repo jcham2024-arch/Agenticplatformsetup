@@ -3,7 +3,8 @@
 "**Not listed here = not authority.**" Index updates land in the same change as the
 files they describe (constitution rule 10). Built through P5 (commits 7223c9df,
 repaired 07ffd5b9); v2 ingestion (PLAN-2, specs 13–15, scaffolding) landed
-2026-11-27; P6/P6-alt pending (shell).
+2026-11-27; P3-mem landed 2026-11-27 (memory tiers, ledger, spec-gap/loop
+workflows); P2′→P6-alt pending (shell).
 
 ## A. Always loaded (session start, in order)
 
@@ -23,11 +24,13 @@ repaired 07ffd5b9); v2 ingestion (PLAN-2, specs 13–15, scaffolding) landed
 | profiles/ | `conceptualizer.md` (35), `taskmaster.md` (37), `TEMPLATE.md` (32), `README.md` (17, ownership table) |
 | contracts/ | `edit-protocol.md` (35), `observation.md` (24), `recovery.md` (18), `verification.md` (13), `context-budget.md` (16), `README.md` (12, load-on-demand index) |
 | behaviors/stages/ | `01-navigate.md` (26), `02-plan.md` (23), `03-execute.md` (26), `04-verify.md` (25) |
-| behaviors/workflows/ | `new-task.md` (13), `handoff.md` (16), `add-skill.md` (14), `rebuild-file.md` (24) |
+| behaviors/workflows/ | `new-task.md` (13), `handoff.md` (16), `add-skill.md` (14), `rebuild-file.md` (24), `handling-a-spec-gap.md` (28, invariant 6), `handling-a-loop.md` (33, invariant 7) |
 | factories/ | `workspace-factory/README.md` (40, stamp-out), `role-factory/README.md` (24, instantiation) |
 | skills/ | `index.md` (22, library index + authoring rules; library starts empty) |
 | benchmarks/ | `README.md` (18, metric definitions), `metrics.jsonl` (empty) |
 | config/ | `routing.json` (13, rule table + ceilings, schema_version 1), `.env.example` (8) |
+| memory/ (P3-mem, spec 13) | `README.md` (22, tier contract), `working/README.md` (hot tier, <500 tokens), `episodic/README.md` + `2026-11-26-p1-p5-build.md` (genesis summary) + `index.json` (SHA chain, schema_version 1), `semantic/README.md` + `L001…L006-*.md` (6 seeded lessons) |
+| ledger/ (P3-mem, spec 13) | `README.md` (event schema), `events.jsonl` (append-only, 5 backfilled entries run-2026-11-26-p1-p5, `meta.backfill: true`) |
 | root of `.agent/` | `FRAMEWORK.json` (13, template tracking), `README.md` (15), `VERSION` (0.1.0) |
 
 ## C. Factory templates (`specs/08-factory.md`)
@@ -42,7 +45,7 @@ own CONTEXT.md.
 
 | Path | State |
 |---|---|
-| `.agent/logs/diff-log.jsonl` | 4 entries (sc-0001…0004, P5 edit-protocol dry run) — append-only; every mutation journals here |
+| `.agent/logs/diff-log.jsonl` | 12 entries (sc-0001…0004, fx-0001…0004, m3-0001…0004) — append-only; every mutation journals here |
 | `.agent/logs/journal.md` | header only — work/error/lesson/decision entries |
 | `.agent/logs/ci-runs.md` | header + legend |
 | `.agent/logs/INCIDENTS.md` | header + legend |
