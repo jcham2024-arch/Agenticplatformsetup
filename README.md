@@ -12,8 +12,9 @@ Start here:
 - [instructions/BUILD-STEPS.md](instructions/BUILD-STEPS.md) — ordered build steps P1–P6 + v2 remaining phases.
 - [CONTEXT.md](CONTEXT.md) — authoritative file index ("not listed = not authority").
 
-State: `.agent/` framework built through P5 (see CONTEXT.md); P6/P6-alt pending
-(needs shell + node on device; stdlib runtime is the default — PLAN-2 §8).
+State: **P6-alt green 9/9 (2026-11-28, operator-run); P6.2 TS scaffold landed;
+P6.3–P6.5 pending** (Python stdlib runtime is the default — PLAN-2 §8; TS is the
+byte-identical migration).
 
 ## The split
 
