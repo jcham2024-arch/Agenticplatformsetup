@@ -5,12 +5,12 @@ Run from any workspace containing a stamped .agent/:
 
     python3 .agent/bootstrap.py
 
-Validates the seed (CONTEXT.md ↔ tree), builds the wiki, prints readiness.
+Validates the seed (CONTEXT.md <-> tree), builds the wiki, prints readiness.
 Python 3.11+ stdlib only; offline; exit 0 = workspace ready, exit 1 = validation
 failure with the report (no silent fallback — constitution rule 3).
 
-AUTHORED P6-alt (2026-11-27); RUN gate: clean-dir copy exits 0 — executes when
-shell/CI exists (verification.md).
+FIXED 2026-11-28 (first Termux run): .json files (pretty-printed) were parsed
+per-line like JSONL and failed at line 1 — .json parses whole, .jsonl per line.
 """
 from __future__ import annotations
 
@@ -32,11 +32,11 @@ def _version() -> str:
 def _indexed_paths(context_text: str) -> set[str]:
     """Extract .agent/... paths referenced in CONTEXT.md (index authority)."""
     paths = set(re.findall(r"\.agent/[A-Za-z0-9_\-./]+", context_text))
-    return {p.rstrip(".",) for p in paths}
+    return {p.rstrip(".") for p in paths}
 
 
 def _validate_seed() -> tuple[list[str], list[str]]:
-    """Check the always-loaded contract files + CONTEXT.md ↔ tree both ways."""
+    """Check the always-loaded contract files + CONTEXT.md <-> tree both ways."""
     errors: list[str] = []
     notes: list[str] = []
 
@@ -53,31 +53,42 @@ def _validate_seed() -> tuple[list[str], list[str]]:
         if not p.is_file():
             errors.append(f"missing required seed file: {p.relative_to(ROOT)}")
 
+    # .json files parse whole (pretty-printed); .jsonl parses per line.
     for json_name in ("registry/agents.json", "registry/models.json",
-                      "config/routing.json", "ledger/events.jsonl"):
+                      "config/routing.json"):
         p = AGENT / json_name
         if not p.is_file():
             continue
         try:
-            for line_no, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
-                if line.strip():
-                    obj = json.loads(line)
-                    if isinstance(obj, dict) and "schema_version" not in obj:
-                        errors.append(f"{json_name}:{line_no}: missing schema_version")
+            obj = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(obj, dict) and "schema_version" not in obj:
+                errors.append(f"{json_name}: missing schema_version")
         except json.JSONDecodeError as exc:
             errors.append(f"{json_name}: JSON parse error: {exc}")
+
+    ledger = AGENT / "ledger" / "events.jsonl"
+    if ledger.is_file():
+        for line_no, line in enumerate(ledger.read_text(encoding="utf-8").splitlines(), 1):
+            if not line.strip():
+                continue
+            try:
+                obj = json.loads(line)
+                if isinstance(obj, dict) and "schema_version" not in obj:
+                    errors.append(f"ledger/events.jsonl:{line_no}: missing schema_version")
+            except json.JSONDecodeError as exc:
+                errors.append(f"ledger/events.jsonl:{line_no}: JSON parse error: {exc}")
 
     if CONTEXT.is_file():
         text = CONTEXT.read_text(encoding="utf-8")
         referenced = {p for p in _indexed_paths(text)
-                      if (ROOT / p).is_file() and "/" in p[len(".agent/"):]}  # files, not dirs
+                      if (ROOT / p).is_file() and "/" in p[len(".agent/"):]}
         on_disk = {str(p.relative_to(ROOT)) for p in AGENT.rglob("*")
                    if p.is_file() and not p.name.startswith(".")
                    and "logs/sessions" not in str(p) and "logs/builds" not in str(p)}
         unindexed = sorted(on_disk - referenced)
         if unindexed:
-            notes.append(f"{len(unindexed)} file(s) on disk not referenced in CONTEXT.md "
-                         f"(rule 10 check): {unindexed[:10]}{'…' if len(unindexed) > 10 else ''}")
+            notes.append(f"{len(unindexed)} file(s) on disk not fully referenced in CONTEXT.md "
+                         f"(rule 10 check — §B lists per-area, not full paths; informational)")
     else:
         errors.append("CONTEXT.md missing at workspace root")
 
