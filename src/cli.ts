@@ -7,8 +7,14 @@
  * P6.3: `router` is LIVE (tier routing + --verify-fixtures parity gate).
  * Remaining subcommands parse flags and exit 2 (not implemented) until their
  * parity gates land (P6.4–P6.5).
+ *
+ * Sidecar: cli.md (invariant 8 — file >40 lines).
  */
-import { runFixtures, route } from "./router.ts";
+import { fileURLToPath } from "node:url";
+import { runFixtures, route } from "./router.js";
+
+// Repo-root-relative fixture path, resolved from this module — cwd-independent.
+const ROUTING_FIXTURE = new URL("../../tests/fixtures/routing/routing-50.json", import.meta.url);
 
 const SUBCOMMANDS = [
   "bootstrap", "router", "hydrator", "rebuild",
@@ -35,13 +41,13 @@ function notImplemented(sub: Subcommand): number {
 
 function routerCmd(args: string[]): number {
   if (args.includes("--verify-fixtures")) {
-    const { json, pass } = runFixtures();
+    const { json, pass } = runFixtures(fileURLToPath(ROUTING_FIXTURE));
     console.log(json);
     return pass ? 0 : 1;
   }
   const q = args.find((a) => !a.startsWith("--"));
   if (!q) {
-    console.error('error: router requires a query or --verify-fixtures');
+    console.error("error: router requires a query or --verify-fixtures");
     return 1;
   }
   console.log(JSON.stringify(route(q), null, 2));

@@ -31,6 +31,9 @@ semantics: rules (confidence 1.0, first match wins) → keyword classifier
 - Empty fixture: counts all zero → distribution gate FAILs (division guarded).
 - `pyFloat`: integral results render `75.0` (one decimal) to match
   `json.dumps(round(x, 1))`.
+- `runFixtures` wraps the whole run: unreadable fixture or missing `queries`
+  array returns an `error:` JSON line with pass=false (CLI exit 1), never a
+  raw stack.
 
 ## Related
 
