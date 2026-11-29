@@ -1,0 +1,1 @@
+{"last_seq": 3, "runs": {"example": {"events": 3, "types": {"session_end": 1, "session_start": 1, "user_input": 1}}}}

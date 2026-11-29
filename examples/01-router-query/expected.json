@@ -1,0 +1,10 @@
+{
+  "query": ".agent/core/constitution.md",
+  "tier": "rule",
+  "ruleId": "named-anchor",
+  "route": "STAIR",
+  "confidence": 1,
+  "tokens": 400,
+  "ambiguous": false,
+  "meta": {}
+}

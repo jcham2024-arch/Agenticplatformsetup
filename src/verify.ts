@@ -10,6 +10,7 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { runExamples } from "./examples.js";
 import { runExportFixtures } from "./export.js";
 import { runLoopFixtures } from "./loop-detector.js";
 import { runRebuildFixtures } from "./rebuild.js";
@@ -138,6 +139,12 @@ export function runVerify(root: string, fixtures = true): VerifyResult {
     } catch (e) {
       checks.push({ name: "gate 14: export fixtures", ok: false, detail: (e as Error).message });
     }
+    const examples = runExamples(root);
+    checks.push({
+      name: "gate 15: examples end-to-end",
+      ok: examples.ok,
+      detail: examples.lines.filter((l) => l.startsWith("[FAIL]")).join("; ") || `${examples.lines.length} example(s) match expected`,
+    });
   }
   for (const c of checks) {
     const status = c.ok ? "PASS" : "FAIL";
@@ -145,10 +152,6 @@ export function runVerify(root: string, fixtures = true): VerifyResult {
     failed += c.ok ? 0 : 1;
   }
   if (!fixtures) lines.push("[DEFERRED] gates 11–14 fixtures (rerun with fixtures)");
-  const deferred = [
-    "examples end-to-end",
-  ];
-  for (const d of deferred) lines.push(`[DEFERRED] ${d}`);
   lines.push(`${failed} failure(s)`);
   return { exit: failed ? 1 : 0, lines };
 }
