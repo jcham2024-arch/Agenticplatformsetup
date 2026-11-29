@@ -1,0 +1,1 @@
+{"events": [{"id": "u-1", "payload": {}, "run_id": "r", "schema_version": 1, "seq": 1, "ts": "2026-11-27T00:00:00Z", "turn": 1, "type": "session_start"}, {"id": "u-2", "payload": {}, "run_id": "r", "schema_version": 1, "seq": 2, "ts": "2026-11-27T00:00:01Z", "turn": 1, "type": "session_end"}], "name": "open-only-frame", "open_core": ["session_start", "session_end"], "paid": []}

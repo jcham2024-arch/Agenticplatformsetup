@@ -10,6 +10,7 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { runExportFixtures } from "./export.js";
 import { runLoopFixtures } from "./loop-detector.js";
 import { runRebuildFixtures } from "./rebuild.js";
 import { runFixtures } from "./router.js";
@@ -132,15 +133,19 @@ export function runVerify(root: string, fixtures = true): VerifyResult {
     } catch (e) {
       checks.push({ name: "gate 13: rebuild fixtures", ok: false, detail: (e as Error).message });
     }
+    try {
+      checks.push(gateResult("gate 14: export fixtures", runExportFixtures(join(root, "tests/fixtures/export"))));
+    } catch (e) {
+      checks.push({ name: "gate 14: export fixtures", ok: false, detail: (e as Error).message });
+    }
   }
   for (const c of checks) {
     const status = c.ok ? "PASS" : "FAIL";
     lines.push(`[${status}] ${c.name}: ${c.detail}`);
     failed += c.ok ? 0 : 1;
   }
-  if (!fixtures) lines.push("[DEFERRED] gates 11–13 fixtures (rerun with fixtures)");
+  if (!fixtures) lines.push("[DEFERRED] gates 11–14 fixtures (rerun with fixtures)");
   const deferred = [
-    "upgrade/downgrade export fixtures (paid side)",
     "examples end-to-end",
   ];
   for (const d of deferred) lines.push(`[DEFERRED] ${d}`);
