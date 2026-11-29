@@ -4,22 +4,29 @@
  * Same names, flags, and exit codes as the Python tools. Entry: node dist/cli.js
  * (bootstrap.py remains the default entry — PLAN-2 §8).
  *
- * P6.3: `router` is LIVE (tier routing + --verify-fixtures parity gate).
- * P6.4: `loop-detector` (gate 12) and `rebuild` (gate 13) are LIVE.
- * Remaining subcommands parse flags and exit 2 (not implemented) until their
- * parity gates land (P6.4–P6.5).
+ * P6.5: ALL eight subcommands LIVE — no stubs remain (router, loop-detector,
+ * rebuild, hydrator, sidecars, build-wiki, bootstrap, verify).
  *
  * Sidecar: cli.md (invariant 8 — file >40 lines).
  */
 import { fileURLToPath } from "node:url";
+import { runBootstrap } from "./bootstrap.js";
+import { hydrate } from "./hydrator.js";
 import { runLoopFixtures } from "./loop-detector.js";
 import { runRebuildFixtures } from "./rebuild.js";
 import { runFixtures, route } from "./router.js";
+import { sidecarsCheck } from "./sidecars.js";
+import { runVerify } from "./verify.js";
+import { buildWiki, wikiCheck } from "./wiki.js";
 
 // Repo-root-relative fixture path, resolved from this module — cwd-independent.
 const ROUTING_FIXTURE = new URL("../../tests/fixtures/routing/routing-50.json", import.meta.url);
 const LOOPS_FIXTURE_DIR = new URL("../../tests/fixtures/loops", import.meta.url);
 const REBUILD_FIXTURE_DIR = new URL("../../tests/fixtures/rebuild", import.meta.url);
+
+function repoRoot(): string {
+  return fileURLToPath(new URL("../../", import.meta.url));
+}
 
 const SUBCOMMANDS = [
   "bootstrap", "router", "hydrator", "rebuild",
@@ -37,11 +44,6 @@ function usage(): string {
     "",
     "python twins: .agent/tools/<name>.py + .agent/bootstrap.py (default entry)",
   ].join("\n");
-}
-
-function notImplemented(sub: Subcommand): number {
-  console.error(`error: ${sub} is not implemented yet (lands with its parity gate, APS-P6-001 §4)`);
-  return 2;
 }
 
 function routerCmd(args: string[]): number {
@@ -71,6 +73,39 @@ function rebuildCmd(): number {
   return pass ? 0 : 1;
 }
 
+function hydratorCmd(args: string[]): number {
+  const raw = args.find((a) => !a.startsWith("--"));
+  if (!raw) {
+    console.error("error: hydrator requires a JSON RouteDecision argument");
+    return 1;
+  }
+  try {
+    const decision = JSON.parse(raw);
+    const bundle = hydrate(decision, repoRoot());
+    console.log(bundle.envelope());
+    return 0;
+  } catch (e) {
+    console.error(`error: ${(e as Error).message}`);
+    return 1;
+  }
+}
+
+function buildWikiCmd(args: string[]): number {
+  const root = repoRoot();
+  if (args.includes("--check")) {
+    const { ok, message } = wikiCheck(root);
+    console.log(message);
+    return ok ? 0 : 1;
+  }
+  const out = buildWiki(root);
+  if (out.errors.length) {
+    console.error(`error: ${out.errors.join("; ")}`);
+    return 1;
+  }
+  console.log(`wiki built: ${out.pages} pages -> wiki/`);
+  return 0;
+}
+
 function main(argv: string[]): number {
   const [sub, ...rest] = argv;
   if (!sub || sub === "--help" || sub === "-h") {
@@ -90,14 +125,27 @@ function main(argv: string[]): number {
       return loopDetectorCmd();
     case "rebuild":
       return rebuildCmd();
-    // P6.3 remainder:
+    // P6.4 remainder:
     case "hydrator":
-    case "sidecars":
+      return hydratorCmd(rest);
+    case "sidecars": {
+      const { ok, message } = sidecarsCheck(repoRoot());
+      console.log(message);
+      return ok ? 0 : 1;
+    }
     case "build-wiki":
+      return buildWikiCmd(rest);
     // P6.5:
-    case "bootstrap":
-    case "verify":
-      return notImplemented(sub as Subcommand);
+    case "bootstrap": {
+      const { exit, lines } = runBootstrap(repoRoot());
+      for (const line of lines) console.log(line);
+      return exit;
+    }
+    case "verify": {
+      const { exit, lines } = runVerify(repoRoot(), !rest.includes("--no-fixtures"));
+      for (const line of lines) console.log(line);
+      return exit;
+    }
   }
 }
 
