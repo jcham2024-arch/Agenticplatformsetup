@@ -1,0 +1,1 @@
+{"expect": "loop", "name": "failure-persistence", "turns": [{"failure_signature": "ERR-404: config missing", "status": "error", "text": "attempt", "tree_sha": "c0"}, {"failure_signature": "ERR-404: config missing", "status": "error", "text": "attempt", "tree_sha": "c1"}]}

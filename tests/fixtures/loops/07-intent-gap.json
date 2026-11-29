@@ -1,0 +1,1 @@
+{"expect": "loop", "name": "intent-gap", "turns": [{"status": "run", "text": "let me try differently", "tool": "edit", "tool_args": "f.md", "tree_sha": "g0"}, {"status": "run", "text": "same edit again", "tool": "edit", "tool_args": "f.md", "tree_sha": "g1"}]}

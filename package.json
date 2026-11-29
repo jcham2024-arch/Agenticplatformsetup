@@ -2,12 +2,14 @@
   "name": "agenticplatformsetup",
   "version": "0.1.0",
   "type": "module",
-  "engines": {"node": ">=20"},
+  "engines": { "node": ">=20" },
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "test": "node --test tests/ts/",
-    "bootstrap": "node dist/cli.js bootstrap",
-    "verify": "node dist/cli.js verify"
+    "typecheck": "node node_modules/typescript/lib/tsc.js --noEmit",
+    "build": "node node_modules/typescript/lib/tsc.js",
+    "test": "node node_modules/typescript/lib/tsc.js && node --test dist/tests/ts/canonical.test.js dist/tests/ts/router.test.js dist/tests/ts/loop-detector.test.js",
+    "bootstrap": "node dist/src/cli.js bootstrap",
+    "verify": "node dist/src/cli.js verify",
+    "router:parity": "node dist/src/cli.js router --verify-fixtures"
   },
   "devDependencies": {
     "@types/node": "20.14.10",

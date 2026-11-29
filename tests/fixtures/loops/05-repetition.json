@@ -1,0 +1,1 @@
+{"expect": "loop", "name": "repetition", "turns": [{"status": "run", "text": "search 1", "tool": "grep", "tool_args": "needle src/", "tree_sha": "e0"}, {"status": "run", "text": "search 2", "tool": "grep", "tool_args": "needle src/", "tree_sha": "e1"}, {"status": "run", "text": "search 3", "tool": "grep", "tool_args": "needle src/", "tree_sha": "e2"}]}

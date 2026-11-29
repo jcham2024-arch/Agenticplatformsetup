@@ -5,16 +5,19 @@
  * (bootstrap.py remains the default entry — PLAN-2 §8).
  *
  * P6.3: `router` is LIVE (tier routing + --verify-fixtures parity gate).
+ * P6.4: `loop-detector` is LIVE (gate 12 fixture runner).
  * Remaining subcommands parse flags and exit 2 (not implemented) until their
  * parity gates land (P6.4–P6.5).
  *
  * Sidecar: cli.md (invariant 8 — file >40 lines).
  */
 import { fileURLToPath } from "node:url";
+import { runLoopFixtures } from "./loop-detector.js";
 import { runFixtures, route } from "./router.js";
 
 // Repo-root-relative fixture path, resolved from this module — cwd-independent.
 const ROUTING_FIXTURE = new URL("../../tests/fixtures/routing/routing-50.json", import.meta.url);
+const LOOPS_FIXTURE_DIR = new URL("../../tests/fixtures/loops", import.meta.url);
 
 const SUBCOMMANDS = [
   "bootstrap", "router", "hydrator", "rebuild",
@@ -54,6 +57,12 @@ function routerCmd(args: string[]): number {
   return 0;
 }
 
+function loopDetectorCmd(): number {
+  const { json, pass } = runLoopFixtures(fileURLToPath(LOOPS_FIXTURE_DIR));
+  console.log(json + "\nGATE 12: " + (pass ? "PASS" : "FAIL"));
+  return pass ? 0 : 1;
+}
+
 function main(argv: string[]): number {
   const [sub, ...rest] = argv;
   if (!sub || sub === "--help" || sub === "-h") {
@@ -68,13 +77,15 @@ function main(argv: string[]): number {
   switch (sub as Subcommand) {
     case "router":
       return routerCmd(rest);
+    // P6.4:
+    case "loop-detector":
+      return loopDetectorCmd();
     // P6.3 remainder:
     case "hydrator":
     case "sidecars":
     case "build-wiki":
     // P6.4:
     case "rebuild":
-    case "loop-detector":
     // P6.5:
     case "bootstrap":
     case "verify":

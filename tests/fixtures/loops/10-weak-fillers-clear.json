@@ -1,0 +1,1 @@
+{"expect": "clear", "name": "weak-fillers-clear", "turns": [{"status": "ok", "text": "hmm, let me reconsider", "tool": "edit", "tool_args": "j.md", "tree_sha": "j1"}, {"status": "ok", "text": "but however the approach changed", "tool": "test", "tool_args": "npm test", "tree_sha": "j2"}]}
