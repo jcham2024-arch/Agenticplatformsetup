@@ -4,9 +4,12 @@
  * Same names, flags, and exit codes as the Python tools. Entry: node dist/cli.js
  * (bootstrap.py remains the default entry — PLAN-2 §8).
  *
- * P6.2: subcommands parse flags and exit 2 (not implemented) except where noted.
- * P6.3–P6.5 replace stubs module by module behind the parity gates G7–G13.
+ * P6.3: `router` is LIVE (tier routing + --verify-fixtures parity gate).
+ * Remaining subcommands parse flags and exit 2 (not implemented) until their
+ * parity gates land (P6.4–P6.5).
  */
+import { runFixtures, route } from "./router.ts";
+
 const SUBCOMMANDS = [
   "bootstrap", "router", "hydrator", "rebuild",
   "loop-detector", "build-wiki", "sidecars", "verify",
@@ -30,8 +33,23 @@ function notImplemented(sub: Subcommand): number {
   return 2;
 }
 
+function routerCmd(args: string[]): number {
+  if (args.includes("--verify-fixtures")) {
+    const { json, pass } = runFixtures();
+    console.log(json);
+    return pass ? 0 : 1;
+  }
+  const q = args.find((a) => !a.startsWith("--"));
+  if (!q) {
+    console.error('error: router requires a query or --verify-fixtures');
+    return 1;
+  }
+  console.log(JSON.stringify(route(q), null, 2));
+  return 0;
+}
+
 function main(argv: string[]): number {
-  const [sub] = argv;
+  const [sub, ...rest] = argv;
   if (!sub || sub === "--help" || sub === "-h") {
     console.log(usage());
     return 0;
@@ -42,25 +60,19 @@ function main(argv: string[]): number {
     return 1;
   }
   switch (sub as Subcommand) {
-    // P6.3 (read-only tools) — implemented behind parity gates:
     case "router":
-      return notImplemented("router");
+      return routerCmd(rest);
+    // P6.3 remainder:
     case "hydrator":
-      return notImplemented("hydrator");
     case "sidecars":
-      return notImplemented("sidecars");
     case "build-wiki":
-      return notImplemented("build-wiki");
-    // P6.4 (stateful):
+    // P6.4:
     case "rebuild":
-      return notImplemented("rebuild");
     case "loop-detector":
-      return notImplemented("loop-detector");
     // P6.5:
     case "bootstrap":
-      return notImplemented("bootstrap");
     case "verify":
-      return notImplemented("verify");
+      return notImplemented(sub as Subcommand);
   }
 }
 
