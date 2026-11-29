@@ -5,7 +5,7 @@
  * (bootstrap.py remains the default entry — PLAN-2 §8).
  *
  * P6.3: `router` is LIVE (tier routing + --verify-fixtures parity gate).
- * P6.4: `loop-detector` is LIVE (gate 12 fixture runner).
+ * P6.4: `loop-detector` (gate 12) and `rebuild` (gate 13) are LIVE.
  * Remaining subcommands parse flags and exit 2 (not implemented) until their
  * parity gates land (P6.4–P6.5).
  *
@@ -13,11 +13,13 @@
  */
 import { fileURLToPath } from "node:url";
 import { runLoopFixtures } from "./loop-detector.js";
+import { runRebuildFixtures } from "./rebuild.js";
 import { runFixtures, route } from "./router.js";
 
 // Repo-root-relative fixture path, resolved from this module — cwd-independent.
 const ROUTING_FIXTURE = new URL("../../tests/fixtures/routing/routing-50.json", import.meta.url);
 const LOOPS_FIXTURE_DIR = new URL("../../tests/fixtures/loops", import.meta.url);
+const REBUILD_FIXTURE_DIR = new URL("../../tests/fixtures/rebuild", import.meta.url);
 
 const SUBCOMMANDS = [
   "bootstrap", "router", "hydrator", "rebuild",
@@ -63,6 +65,12 @@ function loopDetectorCmd(): number {
   return pass ? 0 : 1;
 }
 
+function rebuildCmd(): number {
+  const { json, pass } = runRebuildFixtures(fileURLToPath(REBUILD_FIXTURE_DIR));
+  console.log(json + "\nGATE 13: " + (pass ? "PASS" : "FAIL"));
+  return pass ? 0 : 1;
+}
+
 function main(argv: string[]): number {
   const [sub, ...rest] = argv;
   if (!sub || sub === "--help" || sub === "-h") {
@@ -80,12 +88,12 @@ function main(argv: string[]): number {
     // P6.4:
     case "loop-detector":
       return loopDetectorCmd();
+    case "rebuild":
+      return rebuildCmd();
     // P6.3 remainder:
     case "hydrator":
     case "sidecars":
     case "build-wiki":
-    // P6.4:
-    case "rebuild":
     // P6.5:
     case "bootstrap":
     case "verify":
