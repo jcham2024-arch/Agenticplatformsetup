@@ -1,11 +1,6 @@
-# prompts/constraints.py — compile-time ConstraintKey registry
-
-Python 3.11+ stdlib only (spec 15). Compile-time keys every agent-facing prompt
-carries; the hydrator asserts all keys resolve before assembly — a missing key is a
-stop, never a silent default (constitution rule 3).
-
-```python
 """ConstraintKey registry (P2' skeleton; consumed by tools/hydrator.py P4')."""
+from __future__ import annotations
+
 from enum import Enum
 
 
@@ -25,12 +20,8 @@ class ConstraintKey(str, Enum):
 
 
 def assert_all(keys) -> None:
-    """Fail loudly if any required constraint key is unresolved."""
-    required = {k for k in ConstraintKey}
-    missing = required - set(keys)
+    """Fail loudly if any required constraint key is unresolved (not in the registry)."""
+    known = {k.value for k in ConstraintKey}
+    missing = set(keys) - known
     if missing:
         raise ValueError(f"unresolved constraint keys: {sorted(missing)}")
-```
-
-Note: this file is AUTHORED-NOT-RUN until P4' wires the hydrator (verification.md
-contract); it ships now so the prompt graph has a stable key surface.

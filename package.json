@@ -6,7 +6,7 @@
   "scripts": {
     "typecheck": "node node_modules/typescript/lib/tsc.js --noEmit",
     "build": "node node_modules/typescript/lib/tsc.js",
-    "test": "node node_modules/typescript/lib/tsc.js && node --test dist/tests/ts/canonical.test.js dist/tests/ts/router.test.js dist/tests/ts/loop-detector.test.js dist/tests/ts/rebuild.test.js",
+    "test": "node node_modules/typescript/lib/tsc.js && node --test dist/tests/ts/canonical.test.js dist/tests/ts/router.test.js dist/tests/ts/loop-detector.test.js dist/tests/ts/rebuild.test.js dist/tests/ts/hydrator.test.js",
     "bootstrap": "node dist/src/cli.js bootstrap",
     "verify": "node dist/src/cli.js verify",
     "router:parity": "node dist/src/cli.js router --verify-fixtures"
