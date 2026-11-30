@@ -13,7 +13,6 @@ import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-SIDE_THRESHOLD = 40  # lines
 
 
 def scan(src_dir: pathlib.Path) -> tuple[list[str], list[str]]:
@@ -26,7 +25,7 @@ def scan(src_dir: pathlib.Path) -> tuple[list[str], list[str]]:
             continue
         checked.append(str(rel))
         lines = ts.read_text(encoding="utf-8").count("\n") + 1
-        if lines > SIDE_THRESHOLD:
+        if lines > 40:
             sidecar = ts.with_suffix(".md")
             if not sidecar.is_file():
                 violations.append(f"{rel}: {lines} lines but no sidecar {sidecar.name}")
@@ -34,7 +33,7 @@ def scan(src_dir: pathlib.Path) -> tuple[list[str], list[str]]:
 
 
 def check() -> int:
-    src = ROOT / ".agent" / "src"
+    src = ROOT / "src"  # TS runtime landed P6 (2026-11-29); scan the repo src/
     if not src.is_dir():
         print("--check ok: no src/ yet (TS runtime is P6; convention armed)")
         return 0

@@ -11,6 +11,12 @@ auto-discovery. Never hand-edited — regenerate (constitution rule 12).
 - Same artifacts as the twin: `<page>.html` per doc, `search.json`,
   `llms.txt`, `llms-full.txt`, `index.html` with the client-side filter
   script — same CSS, same escaping rules.
+- Cross-runtime byte parity (2026-11-30 review fix): artifacts follow the
+  Python twin exactly — html.escape quote semantics, default
+  json.dumps separators/insertion order in search.json (title, page, sha,
+  layer), llms.txt header + bullet list, llms-full.txt "=====" blocks,
+  page breadcrumb `← wiki / layer`, sha256[:8] fingerprints, `- ` bullets
+  and blank-line drops in the markdown subset.
 - Build-time link check: a manifest `src` that does not resolve is a build
   FAILURE (`errors`), not a skipped page.
 - Determinism (gate 10): no timestamps anywhere in output; `wikiCheck`

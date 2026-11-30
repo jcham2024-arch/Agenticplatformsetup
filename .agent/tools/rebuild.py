@@ -11,10 +11,16 @@ executes when shell/CI exists (verification.md).
 from __future__ import annotations
 
 import argparse
-import hashlib
+import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
+
+_spec = importlib.util.spec_from_file_location(
+    "canonical_json", Path(__file__).resolve().parent / "canonical_json.py")
+_cj = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_cj)  # type: ignore[union-attr]
 
 AGENT = Path(__file__).resolve().parents[1]
 LEDGER = AGENT / "ledger" / "events.jsonl"
@@ -74,17 +80,15 @@ def _rebuild_file(path: str, upto_seq: int | None = None) -> str | None:
             m = re.search(r"^-(.*)$\n^\+(.*)$", diff or "", re.M)
             if m and m.group(1) in (content or ""):
                 content = (content or "").replace(m.group(1), m.group(2), 1)
-            # anchored-replace entries whose anchor is absent from a partial view
-            # are a no-op here; full verification is the P6-alt fixture's job
         elif op == "append" and diff:
             content = (content or "") + diff
-        elif op in ("delete",):
+        elif op == "delete":
             content = None
     return content
 
 
 def _sha(text: str | None) -> str:
-    return hashlib.sha256((text or "").encode()).hexdigest()
+    return _cj.short_sha(text or "", width=64)
 
 
 def main() -> int:

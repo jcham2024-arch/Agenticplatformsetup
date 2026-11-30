@@ -11,12 +11,16 @@ and byte-identical output x2 — executes when shell/CI exists (verification.md)
 """
 from __future__ import annotations
 
-import hashlib
 import html
+import importlib.util
 import json
 import pathlib
-import re
 import sys
+
+_spec = importlib.util.spec_from_file_location(
+    "canonical_json", pathlib.Path(__file__).resolve().parent / "canonical_json.py")
+_cj = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_cj)  # type: ignore[union-attr]
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / ".agent" / "prompts" / "docs-manifest.json"
@@ -58,11 +62,8 @@ def _md_to_html(text: str) -> str:
 
 def _check_links(manifest: list[dict]) -> list[str]:
     """Broken internal src path = build failure (spec 11)."""
-    errors = []
-    for doc in manifest:
-        if not (ROOT / doc["src"]).is_file():
-            errors.append(f"manifest src missing: {doc['src']}")
-    return errors
+    return [f"manifest src missing: {doc['src']}"
+            for doc in manifest if not (ROOT / doc["src"]).is_file()]
 
 
 def build() -> int:
@@ -79,7 +80,7 @@ def build() -> int:
 
     for doc in manifest:
         raw = (ROOT / doc["src"]).read_text(encoding="utf-8")
-        sha = hashlib.sha256(raw.encode()).hexdigest()[:8]
+        sha = _cj.short_sha(raw)
         page_html = (
             f"<!doctype html><meta charset=utf-8><title>{html.escape(doc['title'])}</title>"
             f"<style>{_CSS}</style>"

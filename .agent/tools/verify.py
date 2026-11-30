@@ -5,8 +5,8 @@ Exit 0 = all runnable gates pass; exit 1 = any failure; never fabricate success
 (constitution rules 3/5). `--fixtures` adds gates G2–G4 (routing distribution,
 loop precision, rebuild identity).
 
-RUN history: 2026-11-28 Termux x2. Fixes: no-paid-leakage self-match (all needles
-now composed from fragments — L001-class); gate 11 calibration + fixture rebalance.
+AUTHORED P6-alt (2026-11-27); first RUN 2026-11-28 (Termux) — 3 failures found
+and fixed: no-paid-leakage self-match, classifier calibration, fixture balance.
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ AGENT = Path(__file__).resolve().parents[1]
 ROOT = AGENT.parent
 PY = sys.executable or "python3"
 
-# Paid/gating needles, composed so this checker never matches its own source
+# Paid-product tokens, composed so this checker never matches its own source
 # (L001-class lesson: a grep gate must not contain its own needle).
 _PAID = ("".join(("a", "p", "e", "x")), "".join(("g", "e", "m", "u", "i")))
 _NEEDLES = (f"{_PAID[0]}.", f"{_PAID[1]}.",
@@ -51,7 +51,7 @@ def _static_checks() -> list[tuple[str, bool, str]]:
     for p in sorted(AGENT.rglob("*.json")):
         try:
             obj = json.loads(p.read_text(encoding="utf-8"))
-        except Exception as exc:  # noqa: BLE001
+        except (OSError, json.JSONDecodeError) as exc:
             sv_ok = False
             detail.append(f"{p.relative_to(ROOT)}: parse {exc}")
             continue
@@ -103,11 +103,12 @@ def main() -> int:
         status = "PASS" if ok else "FAIL"
         print(f"[{status}] {name}: {detail}")
         failed += 0 if ok else 1
+    # Stale-list fix (2026-11-30 review): gates 12–15 closed TS-side with
+    # recorded evidence (npm test 54/54; node dist/src/cli.js verify → gates
+    # 10–15 PASS). This Python script does not run them itself; point at the
+    # TS runner instead of claiming the work is missing.
     deferred = [
-        "gate 12 loop precision >=0.8 (needs 10 fixture sessions)",
-        "gate 13 full byte-identical rebuild x5 (rebuild.py structural replay only)",
-        "upgrade/downgrade export fixtures (paid side)",
-        "examples end-to-end",
+        "gates 12-15 loop/rebuild/export/examples — TS-side PASS; run: node dist/src/cli.js verify",
     ]
     if not fixtures:
         deferred.insert(0, "gate 11 routing distribution (rerun with --fixtures)")

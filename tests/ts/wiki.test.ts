@@ -30,14 +30,25 @@ test("gate 10: two consecutive builds byte-identical", () => {
   assert.ok(first.pages >= 22);
 });
 
-test("llms.txt lists every manifest doc", () => {
+test("llms.txt: twin-parity header + bullet per manifest doc", () => {
   const root = repoRoot();
   const out = buildWiki(root);
   const llms = readFileSync(path.join(root, "wiki", "llms.txt"), "utf-8");
+  assert.ok(llms.startsWith("# Agenticplatformsetup wiki\n\nStatic docs index (llmstxt.org)."));
   for (const doc of out.manifest) {
-    // llms.txt entry format (twin parity): "# <title> (<src>)"
-    assert.ok(llms.includes(`# ${doc.title} (${doc.src})`), doc.title);
+    // Twin format: "- [title](page): summary-or-title"
+    assert.ok(llms.includes(`- [${doc.title}](${doc.page}): ${doc.summary ?? doc.title}`), doc.title);
   }
+});
+
+test("search.json: twin-parity keys (title/page/sha/layer) and sha256[:8]", () => {
+  const root = repoRoot();
+  buildWiki(root);
+  const search = readFileSync(path.join(root, "wiki", "search.json"), "utf-8");
+  assert.ok(search.startsWith('[{"title": ')); // insertion order + default separators
+  const parsed = JSON.parse(search) as Array<{ title: string; sha: string }>;
+  assert.equal(parsed.length, 22);
+  for (const e of parsed) assert.match(e.sha, /^[0-9a-f]{8}$/);
 });
 
 test("broken manifest src = build failure", () => {

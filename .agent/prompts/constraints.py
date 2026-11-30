@@ -20,7 +20,12 @@ class ConstraintKey(str, Enum):
 
 
 def assert_all(keys) -> None:
-    """Fail loudly if any required constraint key is unresolved (not in the registry)."""
+    """Fail loudly if any required constraint key is unresolved (not in the registry).
+
+    Note: `known` holds plain strings, `keys` may hold ConstraintKey members.
+    This works because ConstraintKey mixes in str, so member hash/equality fall
+    through to str in the MRO — do not "simplify" this away.
+    """
     known = {k.value for k in ConstraintKey}
     missing = set(keys) - known
     if missing:

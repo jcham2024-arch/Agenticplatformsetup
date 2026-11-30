@@ -108,14 +108,18 @@ def main() -> int:
 
     wiki = AGENT / "tools" / "build_wiki.py"
     if wiki.is_file():
+        # Late import is intentional: build_wiki resolves ROOT from its own
+        # __file__, so it must load from tools/ after sys.path is extended.
         sys.path.insert(0, str(wiki.parent))
         try:
-            import build_wiki  # noqa: E402
+            import build_wiki
             rc = build_wiki.main()
             if rc != 0:
                 return rc
-        except Exception as exc:  # noqa: BLE001
-            print(f"ERROR: wiki build failed: {exc}")
+        except Exception as exc:
+            # Broad catch on purpose: a third-party wiki failure must be
+            # reported and still exit non-zero, never crash the seed report.
+            print(f"ERROR: wiki build failed: {type(exc).__name__}: {exc}")
             return 1
     else:
         print("NOTE:  tools/build_wiki.py not present; skipping wiki build")
