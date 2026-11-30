@@ -14,12 +14,18 @@ function repoRoot(): string {
   return dir;
 }
 
+function exampleDirs(root: string): string[] {
+  // Directories only — stray files in examples/ are not examples (CI found
+  // three stale doc-tree .md files committed there; the runner ignores them).
+  return readdirSync(path.join(root, "examples"), { withFileTypes: true })
+    .filter((e) => e.isDirectory() && !e.name.startsWith("."))
+    .map((e) => e.name)
+    .sort();
+}
+
 test("gate 15: 3 examples, all matching expected.json", () => {
   const root = repoRoot();
-  const dirs = readdirSync(path.join(root, "examples"))
-    .filter((d) => !d.startsWith("."))
-    .sort();
-  assert.equal(dirs.length, 3);
+  assert.equal(exampleDirs(root).length, 3);
   const out = runExamples(root);
   assert.equal(out.ok, true, out.lines.join("\n"));
   assert.equal(out.lines.length, 3);
@@ -28,8 +34,7 @@ test("gate 15: 3 examples, all matching expected.json", () => {
 
 test("every example dir carries README + expected.json", () => {
   const root = repoRoot();
-  for (const d of readdirSync(path.join(root, "examples"))) {
-    if (d.startsWith(".")) continue;
+  for (const d of exampleDirs(root)) {
     assert.ok(existsSync(path.join(root, "examples", d, "README.md")), `${d}/README.md`);
     assert.ok(existsSync(path.join(root, "examples", d, "expected.json")), `${d}/expected.json`);
   }

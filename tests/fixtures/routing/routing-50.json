@@ -39,7 +39,7 @@
 {"q": "where is the diff-log and memory stored", "route": "STAIR"},
 {"q": "why does the constitution mention the ledger", "route": "STAIR"},
 {"q": "how the memory tier relates to the ledger", "route": "STAIR"},
-{"q": "the spec explains the routing config", "route": "STAIR"},
+{"q": "the spec explains the route config", "route": "STAIR"},
 {"q": "what the profile says about the constitution", "route": "STAIR"},
 {"q": "ledger entries and the diff-log format", "route": "STAIR"},
 {"q": "how profiles and routes work together", "route": "STAIR"},
