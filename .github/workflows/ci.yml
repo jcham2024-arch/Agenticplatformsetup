@@ -22,8 +22,10 @@ jobs:
           python3 - <<'EOF'
           import json, glob, sys
           bad = []
-          for p in glob.glob('**/*.json', recursive=True):
-              if '.git/' in p: continue
+          # The schema_version contract covers the .agent/ framework tree
+          # (parity with tools/verify.py). Fixtures, examples, goldens and
+          # npm manifests deliberately carry no schema_version.
+          for p in glob.glob('.agent/**/*.json', recursive=True):
               try:
                   data = json.load(open(p))
               except Exception as e:
@@ -39,7 +41,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 -m unittest discover -s tests -p '*_test.py' -v
+      # discover from the suite dir itself: tests/ has no __init__.py, so a
+      # bare `discover -s tests` finds nothing (CI 2026-11-30: 0 tests ran).
+      - run: python3 -m unittest discover -s tests/extension_points -p '*_test.py' -v
       - run: python3 .agent/tools/router.py --verify-fixtures
 
   build:
@@ -48,7 +52,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          mkdir /tmp/clean && cp -r .agent /tmp/clean/ && cd /tmp/clean
+          # bootstrap validates CONTEXT.md at the workspace root — copy it too.
+          mkdir /tmp/clean && cp -r .agent CONTEXT.md /tmp/clean/ && cd /tmp/clean
           python3 .agent/bootstrap.py
 
   verify:

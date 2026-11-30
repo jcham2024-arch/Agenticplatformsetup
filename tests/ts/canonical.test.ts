@@ -2,14 +2,15 @@
  * canonical.test.ts — node:test suite for src/shared/canonical.ts (ADR-0004).
  *
  * Covers: sorted-key serialization, nested round-trip, JSONL line shape,
- * TS/Python contract (compact separators, no whitespace).
+ * TS/Python contract (compact separators, no whitespace), RouteDecision
+ * payload round-trip.
  *
- * AUTHORED P6.1 (2026-11-28); RUN via `node --test tests/ts/` — Termux/CI.
+ * AUTHORED P6.1 (2026-11-28); RUN via `npm test` (tsc → dist/tests/ts).
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { canonicalJson, canonicalLine } from "../src/shared/canonical.ts";
-import type { RouteDecision } from "../src/shared/types.ts";
+import { canonicalJson, canonicalLine } from "../../src/shared/canonical.js";
+import type { RouteDecision } from "../../src/shared/types.js";
 
 test("canonicalJson sorts keys recursively", () => {
   const out = canonicalJson({ b: 2, a: { d: 4, c: 3 } });
@@ -44,7 +45,7 @@ test("RouteDecision payload round-trips through canonical JSON", () => {
   assert.deepEqual(JSON.parse(json), decision);
   // sorted keys: confidence first
   assert.ok(json.startsWith("{"));
-  assert.ok(json.includes('"confidence":1')); 
+  assert.ok(json.includes('"confidence":1'));
 });
 
 test("arrays preserve order, objects get sorted", () => {
