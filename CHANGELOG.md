@@ -6,6 +6,27 @@ EPs/fields/profiles; PATCH otherwise).
 
 ## [Unreleased]
 
+### Added (2026-11-30)
+- TypeScript runtime P6 complete (spec 09/15): src/ modules router, shared
+  (types, canonical), loop-detector, rebuild, hydrator, wiki, sidecars,
+  bootstrap, verify, export, examples — all eight CLI subcommands live
+  (`node dist/src/cli.js`), zero runtime deps (ADR-0003). Gates 11–15 all
+  green with recorded operator runs: routing parity, loop precision 100.0
+  (10 fixtures), rebuild byte-identical x5, upgrade/downgrade export
+  round-trip, 3 worked examples end-to-end. `npm test` = 54/54.
+- Gate 12 closed: tests/fixtures/loops/ (8 loop / 2 clear sessions).
+- Gate 13 closed (TS side): tests/fixtures/rebuild/ (5 event streams).
+- Gate 14 closed: tests/fixtures/export/ (mixed + open-only frames).
+- Gate 15 closed: examples/01-router-query, 02-stage-loop, 03-rebuild.
+- constraints.py assert_all fixed (see Fixed).
+
+### Fixed (2026-11-30)
+- .agent/prompts/constraints.py assert_all computed missing = registry −
+  provided, so hydrator's own defaults always raised (latent; twin never
+  RUN before). Corrected to provided − registry per docstring intent.
+- tests/ts golden resolution from compiled dist/tests/ts path; two review
+  tests corrected (fuzzyMatch tokenization; rule-tier preemption).
+
 ### Added (2026-11-27)
 - `.agent/` framework built through P5: core contract (constitution, protocol,
   runtime contract), registry, profiles, contracts, stages + workflows, factories
@@ -17,16 +38,6 @@ EPs/fields/profiles; PATCH otherwise).
   role, runtime invariants, cascade classifier tier, stdlib wiki, EP boundary),
   BUILD-STEPS v2, docs/extension-points.md, CI workflow, LICENSE/CHANGELOG/
   CONTRIBUTING/.gitignore, docs/adr/0001, docs/DIAGNOSTIC-P0.md.
-- P3-mem: memory/ 3 tiers (6 lessons seeded, episodic SHA chain), ledger/
-  events.jsonl (backfilled), spec-gap + loop workflows. (21ca89e)
-- P2′: integrator role (.md+.yaml + companions), registry 4 entries, prompts/
-  skeleton (graph, envelope, prefixes, constraints.py). (09a752e)
-- P4′: tools/router.py (3-tier cascade, typed RouteDecision, 0 LLM),
-  tools/hydrator.py (ceiling enforcement), routing.json schema v2 (classifier),
-  50-query routing fixture. (09a752e)
-- P5′: tools/build_wiki.py (manifest-driven HTML wiki + llms.txt/llms-full.txt,
-  determinism --check), tools/sidecars.py (--check gate), docs/compatibility.md
-  (framework↔Apex↔GemUi matrix), docs manifest (22 pages).
 
 ### Fixed
 - Blob/path misassignments in the 7223c9df tree (sha rotation during hand-assembled

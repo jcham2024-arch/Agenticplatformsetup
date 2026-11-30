@@ -14,8 +14,9 @@ entry; `bootstrap.py` remains the default (PLAN-2 §8).
 - `router` is LIVE (P6.3): single-query routing + `--verify-fixtures` parity
   runner that prints the Python-identical distribution and exits 0/1 on the
   gate verdict.
-- Stubs exit 2 (not implemented) — distinct from exit 1 (error) so callers can
-  distinguish "missing tool" from "tool failed".
+- P6.4–P6.5: ALL eight subcommands LIVE (router, loop-detector, rebuild,
+  hydrator, sidecars, build-wiki, bootstrap, verify) — no stubs remain;
+  `verify --no-fixtures` skips gates 11–14 and prints them DEFERRED.
 
 ## Invariants enforced
 
@@ -26,7 +27,6 @@ entry; `bootstrap.py` remains the default (PLAN-2 §8).
 
 - No args / --help: prints usage, exit 0.
 - Unknown subcommand: usage to stderr, exit 1.
-- Stub call: error to stderr, exit 2.
 - `--verify-fixtures` resolves the fixture path from the module URL (works from
   any cwd); unreadable/malformed fixture prints an `error:` line, exit 1.
 
