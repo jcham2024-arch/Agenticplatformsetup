@@ -6,6 +6,21 @@ EPs/fields/profiles; PATCH otherwise).
 
 ## [Unreleased]
 
+### Added (2026-11-30, audit APS-AUDIT-002-R1)
+- CI `typescript` job now live on GitHub (typecheck + full npm test suite +
+  router parity vs golden) — the Termux-verified suite is enforced on every
+  push/PR; `python-baseline` golden diff also landed (was authored P6.1, never
+  pushed). tests/golden/ committed.
+- Version 0.2.0 (package.json + .agent/VERSION) — P6 milestone (MINOR per
+  PLAN-2 §5).
+- README front page updated to the true state (P6 complete, both runtimes
+  green) — audit B2.
+
+### Fixed (2026-11-30, audit)
+- `# noqa` suppressions removed from .agent tooling (no-suppression
+  invariant): verify.py catches (OSError, json.JSONDecodeError) explicitly;
+  bootstrap.py broad catch kept with a plain-English why-comment — audit B5.
+
 ### Added (2026-11-30)
 - TypeScript runtime P6 complete (spec 09/15): src/ modules router, shared
   (types, canonical), loop-detector, rebuild, hydrator, wiki, sidecars,

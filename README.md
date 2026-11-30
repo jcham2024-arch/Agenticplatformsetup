@@ -12,9 +12,12 @@ Start here:
 - [instructions/BUILD-STEPS.md](instructions/BUILD-STEPS.md) — ordered build steps P1–P6 + v2 remaining phases.
 - [CONTEXT.md](CONTEXT.md) — authoritative file index ("not listed = not authority").
 
-State: **P6-alt green 9/9 (2026-11-28, operator-run); P6.2 TS scaffold landed;
-P6.3–P6.5 pending** (Python stdlib runtime is the default — PLAN-2 §8; TS is the
-byte-identical migration).
+State: **P6 complete (2026-11-30)** — `.agent/` framework built through P5 + P6-alt
+(9/9 Python gates green); TypeScript runtime complete with all 8 CLI subcommands
+live, acceptance gates 11–15 green, `npm test` 55/55 (see CONTEXT.md §B2). Python
+stdlib runtime is the default (PLAN-2 §8); TS is the byte-identical migration.
+Both runtimes are enforced in CI (`typescript` job: typecheck + tests + router
+parity vs golden).
 
 ## The split
 

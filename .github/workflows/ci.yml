@@ -1,7 +1,8 @@
 # CI for Agenticplatformsetup (open source, MIT).
-# Authored 2026-11-27 as part of P1' (WA-APS-001 Flaw 5). Jobs `test`, `build`,
-# `verify` exercise docs fixtures until the P6-alt stdlib runtime (tools/) lands;
-# they tighten automatically as fixtures are added (no workflow edits needed).
+# Jobs: lint, test, build, verify, no-paid-leakage, extension-points-conformance
+# (P1'), plus python-baseline and typescript (P6.1, APS-P6-001).
+# python-baseline runs the Python gates; typescript typechecks + parity-diffs the
+# TS runtime against tests/golden/. Both must pass for a P6 release.
 
 name: ci
 
@@ -34,11 +35,12 @@ jobs:
           EOF
 
   test:
-    name: test (stdlib python fixtures)
+    name: test (stdlib python + fixtures)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m unittest discover -s tests -p '*_test.py' -v
+      - run: python3 .agent/tools/router.py --verify-fixtures
 
   build:
     name: build (bootstrap from clean dir)
@@ -55,7 +57,7 @@ jobs:
     needs: [lint, test]
     steps:
       - uses: actions/checkout@v4
-      - run: python3 .agent/tools/verify.py
+      - run: python3 .agent/tools/verify.py --fixtures
 
   no-paid-leakage:
     name: no-paid-leakage (MIT boundary)
@@ -73,3 +75,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m unittest discover -s tests/extension_points -p '*_test.py' -v
+
+  python-baseline:
+    name: python-baseline (G1 + G4; golden diff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .agent/tools/verify.py --fixtures
+      - name: rebuild --from-events matches golden
+        run: |
+          python3 .agent/tools/rebuild.py --from-events > /tmp/state.json
+          diff /tmp/state.json tests/golden/rebuild/state.json
+
+  typescript:
+    name: typescript (G5 typecheck + G6 tests + G8 router parity)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      # npm test = tsc build + node --test dist/tests/ts/* (node 20 cannot
+      # execute .ts directly, so tests run from the compiled dist).
+      - run: npm test
+      - name: router parity vs golden
+        run: |
+          node dist/src/cli.js router --verify-fixtures > /tmp/ts-routing.json
+          diff /tmp/ts-routing.json tests/golden/routing/distribution.json
