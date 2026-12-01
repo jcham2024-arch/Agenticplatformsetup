@@ -1,0 +1,85 @@
+<!doctype html><meta charset=utf-8><title>Context routing</title><style>body{font-family:system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;line-height:1.55}
+nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit}
+.search{width:100%;padding:.5rem;margin:1rem 0;font-size:1rem}
+.layer{margin-top:1.5rem;font-weight:700}code{background:#f4f4f4;padding:.1rem .3rem}
+</style><p><a href=index.html>← wiki</a> / Specs</p><h1>Spec 10 — Context routing (DAG router, token-lean)</h1>
+<p>Port of WorkspaceAlpha&#x27;s retrieval DAG, cut to what earns its cost. Sources:</p>
+<p>`.context/routing.rules.json`, `prompt-graph.yaml`, `src/workspacealpha/retrieval/`</p>
+<p>(router.py, context_budget.py), cognitive modes. Full extraction in session logs.</p>
+<h2>Rule table (first match wins, no LLM, deterministic)</h2>
+<p>Lives in `config/routing.json` (composition root). Rules evaluated in order:</p>
+<p>| # | Rule | Match condition | Route | Budget |</p>
+<p>|---|---|---|---|---|</p>
+<p>| 1 | known-skill | query invokes a skill by name | DIRECT | 0 |</p>
+<p>| 2 | named-anchor | query mentions a path | STAIR | ≤400 |</p>
+<p>| 3 | section-heading | query mentions a doc heading | STAIR | ≤400 |</p>
+<p>| 4 | relational | query has ≥2 entities + asks relationship | GRAPH | ≤400 |</p>
+<p>| — | fallback | anything else | FUZZY | ≤200 |</p>
+<p>Cut from Alpha (with reasons): PATTERN route (its `gpm_top1_score_gte` gate was silently</p>
+<p>assumed true at route time — broken rule), DAG planner (`max_nodes 8, parallel 4` —</p>
+<p>over-engineered for this scale), LLM classifier + evidence trails + bounded re-route</p>
+<p>portfolio (rag→graph→dag). Cut also (research pass 3): VECTOR — needs an embeddings</p>
+<p>runtime, offline-forbidden; Anthropic&#x27;s evidence is that just-in-time retrieval (paths,</p>
+<p>grep, exact anchors) beats precomputed indexes for code agents. Three routes + a</p>
+<p>deterministic FUZZY fallback cover the real cases.</p>
+<h2>Protocol budgets</h2>
+<li>DIRECT: 0 — load the named file, nothing else.</li>
+<li>STAIR: ≤400 tokens — graph ToC, then one leaf section (Alpha model: single leaf</li>
+<p>  prediction, not whole docs).</p>
+<li>GRAPH: ≤400 tokens — relational traversal, `max_hops 3`, edges weight ≥0.5.</li>
+<li>FUZZY: ≤200 tokens — deterministic fallback: substring match on basename + heading</li>
+<p>  tokens over manifest entries (offline substitute for semantic search, zero runtime).</p>
+<p>  Ships with one self-check (known query → expected file); an untested branch is</p>
+<p>  unfinished logic.</p>
+<h2>Node model (state/, generated)</h2>
+<p>`state/graph.json` + `state/manifest.json` are generated from the CONTEXT.md-indexed</p>
+<p>markdown (stage-01 build step, P6 `src/cli/build-graph.ts`; until then, manual):</p>
+<p>section-level nodes `id=&quot;{file}::{slug(heading)}&quot;`, fields `content_ref`, `byte_range`,</p>
+<p>`bytes`, `est_tokens` (bytes÷4), `sha256`. Never hand-edited (constitution rule 12);</p>
+<p>regenerable. Guardrail: the build warns when manifest exceeds ~1 MB — Alpha&#x27;s hit</p>
+<p>5.9 MB; if we approach that, the node granularity is wrong, fix the source docs.</p>
+<h2>Schemas (constant, versioned)</h2>
+<p>All JSON state/config carries `schema_version` — additive-only evolution: add optional</p>
+<p>fields, never rename or remove; unknown fields ignored; missing required fields are</p>
+<p>errors, never silently defaulted; breaking change = version bump + a step in</p>
+<p>`core/migrations/`; downgrades refused.</p>
+<pre>
+routing.json:
+{&quot;schema_version&quot;:1,
+ &quot;routes&quot;:[{&quot;when&quot;:&quot;skill&quot;,&quot;route&quot;:&quot;DIRECT&quot;,&quot;tokens&quot;:0},
+           {&quot;when&quot;:&quot;path|heading&quot;,&quot;route&quot;:&quot;STAIR&quot;,&quot;tokens&quot;:400},
+           {&quot;when&quot;:&quot;relational&quot;,&quot;route&quot;:&quot;GRAPH&quot;,&quot;tokens&quot;:400},
+           {&quot;when&quot;:&quot;fallback&quot;,&quot;route&quot;:&quot;FUZZY&quot;,&quot;tokens&quot;:200}],
+ &quot;default&quot;:&quot;FUZZY&quot;,&quot;ceiling_tokens&quot;:25000}
+
+state/graph.json:
+{&quot;schema_version&quot;:1,&quot;sections&quot;:[{&quot;id&quot;,&quot;file&quot;,&quot;heading&quot;,&quot;bundle&quot;,
+ &quot;edges&quot;:[{&quot;to&quot;,&quot;type&quot;}]}]}
+
+state/manifest.json:
+{&quot;schema_version&quot;:1,&quot;bundles&quot;:[{&quot;id&quot;,&quot;path&quot;,&quot;bytes&quot;,&quot;tokens&quot;,&quot;ceiling&quot;}],
+ &quot;generated_at&quot;}
+</pre>
+<h2>Token budget enforcement (fixing Alpha&#x27;s gap)</h2>
+<p>Alpha only enforced budgets as an offline CI gate — queries could still balloon.</p>
+<p>Ours enforces at load time (P6 `src/services/ContextRouter`): every assembled context</p>
+<p>bundle is summed (bytes÷4) and checked against the active ceiling before it is handed</p>
+<p>to the agent; over-budget = the bundle is truncated at slice boundaries and the</p>
+<p>overflow is reported with next_actions (observation contract). Per-tool-result cap:</p>
+<p>truncate the tail, keep head + last lines, emit a truncation notice — never silently</p>
+<p>drop. Default ceiling: 25,000 tokens; per-role override allowed in config/routing.json.</p>
+<p>Manual equivalent until P6: stage 01 states the files loaded and their sizes.</p>
+<h2>Cascade middle tier (added by WA-APS-001 Addition 1)</h2>
+<p>The 2-tier table above gains a deterministic middle tier — a keyword-weighted</p>
+<p>scoring function in `tools/router.py` (NOT an LLM): tier 1 rules (confidence 1.0)</p>
+<p>→ tier 2 classifier (confidence = weighted score) → tier 3 FUZZY only when</p>
+<p>confidence &lt; 0.6, logging a `router_ambiguous` ledger event with the query and the</p>
+<p>chosen fallback. Every route emits a typed `RouteDecision` (invariant 3).</p>
+<p>Gate: 50 fixtures in `tests/fixtures/routing/` — rules ≥60%, classifier ≥30% of</p>
+<p>the remainder, FUZZY &lt;10%. Executed at P4′/CI (authored-then-run per</p>
+<p>verification.md).</p>
+<h2>Where it sits (OOP)</h2>
+<p>`config/` owns the rule table and modes (composition root). `behaviors/stages/01`</p>
+<p>asks the router for a context bundle; the router reads `state/` (generated) and the</p>
+<p>tree; `src/services/ContextRouter` is the only code that assembles context — behaviors</p>
+<p>never load files ad hoc (dependency inversion, spec 01 invariant 5).</p>

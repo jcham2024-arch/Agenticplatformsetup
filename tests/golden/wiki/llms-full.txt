@@ -1,0 +1,1914 @@
+
+
+===== PLAN — Base Agent Factory (PLAN.md) =====
+
+# PLAN — Base Agent Factory (`.agent/`)
+
+Status: P1–P5 built (main @ 07ffd5b9); superseded by [PLAN-2.md](PLAN-2.md) for tree/phases/acceptance/language — WA-APS-001 + WA-COMMERCIAL-001 ingested (2026-11-27).
+
+## 1. Goal
+
+Build a `.agent/` folder in this workspace (`/storage/emulated/0/AGENT`) that contains
+everything needed to run an agentic workspace, and acts as the **base agent factory**:
+the source of truth from which child agent workspaces are generated.
+
+## 2. What we reviewed
+
+- **WorkspaceAlpha** `.agent/` (primary base): constitution (10 hard rules), agent.md
+  runtime contract (AndroidHarness-aware), conceptualizer/taskmaster role split with
+  typed message protocol, 4-stage loop (navigate → plan → execute → verify), 22 profile
+  files, 18 Python tools, rules/, workflows/, registry JSONs, skills library.
+- **Consolidation-** `.agent/`: the ancestor seed (v0.1.0). Confirms which parts of Alpha
+  are additions (logs/, rules/, stages/, workflows/, secrets/, constitution.md) and which
+  are stubs in both (harness/, lifecycle/, cost/, plugins/).
+- **ApexAgentManagementChat**: governance patterns — always-loaded rule contract with
+  hard prohibitions treated as build failures, 200-line file cap with named split parts,
+  CONTEXT.md as authoritative file index ("not listed = not authority"), append-only
+  logs (ci-runs.md, INCIDENTS.md, sessions/), HANDOFF.md state transfer, verification
+  protocol (exact exit codes, never claim pass from memory).
+
+## 3. What external research says (evidence)
+
+- **Edit protocols**: Aider benchmarks — unified diff cut lazy edits 3x vs search/replace
+  on one model family, but search/replace wins on larger models; flexible hunk application
+  reduces edit errors 9x. OpenHands moved to `str_replace_editor` (unique-anchor
+  replace + `undo_edit`). SWE-agent: range-edit + lint guardrail + immediate feedback =
+  18.0% vs 10.3% (no edit tool) on SWE-bench Lite. Whole-file rewrite is only cheap for
+  small files (<~300 tokens) and risks truncation corruption.
+- **Workspace conventions**: AGENTS.md is the cross-tool standard (no required fields,
+  nearest-file-wins); Claude Code adds `.claude/` (skills, hooks, rules) where **hooks are
+  the enforcement layer** — markdown rules alone are advisory; MCP servers are declared
+  per workspace (`.mcp.json` pattern); strong orchestrator-worker systems add scope lock,
+  approval gates, and escalation on top of a minimal role split.
+- **Rebuildable state**: git is the baseline reconstruction mechanism; agents add an
+  append-only event log (OpenHands EventStream: typed events replayed left-to-right).
+  Raw unified diff + SHA-256 before/after per entry is enough for code; JSON Patch
+  (RFC 6902) only for structured JSON state. Rebuild = snapshot + replay in sequence
+  order with hash verification; hash mismatch = corruption, stop and report, never skip.
+  Checkpoint systems that store opaque snapshots were rejected (not diffable, not portable).
+- **TS agent systems (research pass 2)**: Mastra/VoltAgent (declarative agent
+  descriptors, Zod tools, evals), Vercel AI SDK (stop conditions, per-step gates),
+  OpenAI Agents SDK (typed handoffs, guardrails, idempotent history), Inngest AgentKit
+  (durable steps, human-approval events), LangGraph.js (interrupt + resume gates,
+  checkpoint metadata), Claude Agent SDK (hook taxonomy, permission order, subagent
+  isolation, compaction at boundaries). Full mapping: specs/09 — everything collapses
+  into files + a small TS core; no external runtime.
+- **Pass 3 (router/docs/layering)**: drop VECTOR offline (no embeddings runtime;
+  just-in-time retrieval beats precomputed indexes for code agents) → deterministic
+  FUZZY fallback; cut the cognitive-modes config; sidecar convention needs an
+  enforcement check (no public precedent found); manifest-driven wiki + llms.txt /
+  llms-full.txt (llmstxt.org) as agent-facing index; 6-layer override cascade
+  (managed → session → local → project → user → core) with @override marking;
+  FRAMEWORK.json snapshot-hash template tracking (cruft model, offline); schema_version
+  additive-only policy on every JSON state/config file.
+
+## 4. User scope decisions
+
+1. **All edits to existing files happen only as diffs or appends.** No full-file rewrite
+   of an existing file (exception: new files, and files under ~300 tokens).
+2. **Rebuild a file to any state.** Every mutation is journaled; snapshot + replay
+   reconstructs any historical state.
+3. **Lean diff log**: one append-only `diff-log.jsonl` with a small schema (id, ts, agent,
+   session, seq, path, op, before_sha, after_sha, diff, parent, meta).
+4. **Minimal role set**: conceptualizer + taskmaster (+ TEMPLATE). Specialists added later,
+   never pre-built.
+5. This workspace is the **base agent factory**: it must be able to stamp out child
+   workspaces from its own templates.
+
+## 5. Target structure
+
+```
+AGENT/
+├── AGENTS.md                  # pointer contract (any tool's entrypoint, <40 lines)
+├── CONTEXT.md                 # authoritative index; "not listed = not authority"
+├── HANDOFF.md                 # state transfer between sessions (Apex format)
+├── PLAN.md                    # this plan
+├── specs/                     # build specs (this pass)
+├── instructions/              # build instructions (this pass)
+├── wiki/                      # generated human-facing HTML + llms.txt (spec 11)
+└── .agent/                    # the framework (built after plan approval)
+    ├── core/                  # Layer Supertype: inherited by every profile and child
+    │   ├── agent.md           # runtime contract, environment facts, stage loop
+    │   ├── constitution.md    # hard rules, always loaded, <=200 lines
+    │   ├── protocol.md        # message DTOs: SCOPE-LOCK ... FINAL-REPORT
+    │   └── README.md + VERSION
+    ├── registry/              # Registry pattern: well-known descriptors
+    │   ├── agents.json        # ONE registry (role, stage, model_tier, skills, tools)
+    │   └── models.json        # model tier ladder
+    ├── profiles/              # subclasses of core/ (inheritance)
+    │   └── conceptualizer.md, taskmaster.md, TEMPLATE.md, README.md
+    ├── contracts/             # segregated interfaces (was rules/)
+    │   ├── edit-protocol.md, observation.md, recovery.md, verification.md,
+    │   └── context-budget.md, README.md
+    ├── behaviors/             # application layer: use cases
+    │   ├── stages/            # 01-navigate .. 04-verify (one file per stage)
+    │   └── workflows/         # runbooks: new-task, handoff, add-skill, rebuild-file
+    ├── factories/             # object factories (creation)
+    │   ├── workspace-factory/ # stamps child workspaces from templates/
+    │   └── role-factory/      # instantiates agent instances from registry/
+    ├── src/                   # TypeScript domain model + adapters (P6)
+    │   └── domain/, repositories/, services/, cli/
+    ├── skills/                # local skill library + index.md; Python allowed here
+    ├── state/                 # snapshots/ (data source, regenerable)
+    ├── runs/                   # durable per-task run state: gate.json, resume.json
+    ├── logs/                  # data source, append-only: diff-log.jsonl, sessions/,
+    │                          # builds/, ci-runs.md, INCIDENTS.md, journal.md
+    ├── benchmarks/            # metrics.jsonl + README (definitions)
+    ├── config/                # composition root: routing.json, FRAMEWORK.json
+    ├── local/                 # gitignored per-machine overrides (spec 12 layering)
+    └── .env.example           # secrets template; .env gitignored
+```
+
+## 6. Improvements over WorkspaceAlpha
+
+1. **Offline-first**: no PyPI bootstrap, no pip. Pure markdown/JSON; scripts are stdlib-only
+   and deferred until shell execution is available.
+2. **One registry, one skill index, one status doc** — Alpha had three overlapping agent
+   registries and two skill indexes that could drift.
+3. **Diff/append-only editing + diff log + rebuild** (new capability, user scope).
+4. **Observation contract + error recovery contract as first-class rules** (from
+   agent-harness-construction): every tool result reports status/summary/next_actions/
+   artifacts; every error path carries root-cause hint, safe retry, stop condition.
+5. **Generated vs append-only separation**: `state/` regenerable, `logs/` never cleaned by
+   any build step (Alpha mixed both in `.context/`).
+6. **No stub directories**; every dir has a populated purpose or does not exist.
+7. **200-line cap enforced on framework files**, split parts cross-referenced (Apex rule).
+8. **Factory function explicit** (`factories/`), not implied.
+9. **Hooks gap stated honestly**: markdown rules are advisory; enforcement contract is
+   defined in contracts/edit-protocol.md for a later hook/script phase (needs shell).
+
+## 7. Build phases (post-approval)
+
+- **P1 core contract**: AGENTS.md, core/ (agent.md, constitution.md, protocol.md).
+- **P2 structure**: registry/, profiles/ (2 roles + TEMPLATE), contracts/ (5), behaviors/stages/ (4).
+- **P3 state + logs**: logs/ skeleton, diff-log schema file, benchmarks/, config/.
+- **P4 factories**: factories/ templates + stamp-out procedure doc.
+- **P5 verification pass**: line counts <=200, CONTEXT.md lists every file, edit-protocol
+  dry run on one seeded file, rebuild dry run from diff log. Then HANDOFF.md.
+- **P6 (deferred, needs shell)**: git init; verify node + tsc/tsx on device; build
+  TypeScript `src/` (domain, repositories, services, cli) per specs 01 + 09; validators,
+  journal, rebuild, stamp-out commands; hook registry + gate watcher; skills may ship
+  Python scripts.
+
+## 8. Acceptance criteria
+
+1. Every file <=200 lines; splits carry cross-references.
+2. CONTEXT.md indexes every file; nothing exists outside the index.
+3. Edit protocol dry run: seed file → modify via diff → append → rebuild original from
+   log → hashes match.
+4. Rebuild procedure documented such that any agent can execute it without asking.
+5. Factory dry run: stamps a child workspace skeleton from templates with 0 manual edits.
+6. No PyPI/pip/network anywhere in the documented build path.
+7. Hierarchy follows the OOP model (§10): core inherited by profiles and children;
+   a stamped child passes the same base checks (substitutability); modules wired via
+   config/ as composition root.
+8. Gate round-trip documented and dry-run: gate.json → resume.json with a typed resume
+   value; stage replay skips completed steps (spec 09).
+9. Every JSON state/config file carries `schema_version` (additive-only, spec 01
+   invariant 6); FUZZY fallback has a self-check; wiki + llms.txt regenerate from one
+   docs manifest.
+
+## 9. Open questions
+
+- Skill library: port anything from Alpha's 3,520-skill library now, or start empty with
+  index.md + authoring rules only? (Recommended: start empty.)
+- Model tiers: keep Alpha's 3-tier ladder shape in registry/models.json with placeholder
+  entries, or defer until models are chosen?
+- Child workspace naming scheme for factories/ output (e.g., `workspaces/<name>/`)?
+
+## 10. OOP and layering model (PoEAA)
+
+Full mapping in [specs/01 §OOP mapping](specs/01-framework-spec.md). Summary:
+
+- **Layers**: interface (AGENTS.md, core/agent.md, profiles/) · application workflow
+  (behaviors/, factories/) · domain (core/constitution.md, core/protocol.md,
+  contracts/, registry/) · data source (logs/, state/). No layer reaches past its
+  boundary; no pass-through layering.
+- **Inheritance**: core/ = Layer Supertype, inherited verbatim by every profile and
+  child workspace. profiles/ subclass core/; TEMPLATE.md is the abstract base for
+  future specialists. Children override only in marked local sections (open-closed).
+- **Composition**: a workspace is composed of modules (registry, logs, state, skills,
+  benchmarks); config/routing.json is the composition root. behaviors/ depend on
+  contracts/ interfaces, never on concrete tools (dependency inversion, interface
+  segregation: stages load only the contracts they need).
+- **Factories**: factories/workspace-factory/ (Abstract Factory + prototype stamp-out,
+  spec 08); factories/role-factory/ instantiates agents from registry/agents.json
+  (Registry pattern). src/ (P6) adds DiffLogRepository, SnapshotStore, SessionService
+  (Unit of Work), StampOutService — persistence hidden behind repositories.
+
+## 11. Language policy
+
+- Logic and scripting: TypeScript (`src/`, validators, journal, rebuild, stamp-out).
+- Skills: Python scripts allowed under `skills/`.
+- Everything else: markdown + JSON.
+- P6 gate: verify node + tsc/tsx on device before `src/`; if absent, stop and ask (constitution).
+
+
+===== PLAN-2 — Revised build plan (PLAN-2.md) =====
+
+# PLAN-2 — revised build plan (WA-APS-001 + WA-COMMERCIAL-001 ingestion)
+
+> Document ID: APS-PLAN-002. Supersedes `PLAN.md` §5 (tree), §7 (phases), §8
+> (acceptance), §11 (language policy). `PLAN.md` §10 (OOP model) stays in force.
+> Dependencies: `AGENTICPLATFORMSETUP-UPGRADE.md`, `COMMERCIAL-ARCHITECTURE.md`,
+> `docs/DIAGNOSTIC-P0.md`.
+
+## 1. Goal state (from the two instruction docs)
+
+A portable `.agent/` seed that drops into any workspace and runs a deterministic,
+auditable, spec-driven agentic environment — **MIT-licensed, complete, standalone**
+(WA-COMMERCIAL §0). Three runtimes share one contract: Python stdlib (P6-alt, runs
+today under the harness), TypeScript (P6, when shell+node exist), Java/Apex (paid,
+instantiates the seed). A session created in one runtime is readable by the others.
+
+## 2. Target tree v2 (Option A — mapped, no renames)
+
+Adopts WA-APS-001 §3.2 onto the built OOP hierarchy. Additions marked **+**;
+mappings recorded in `docs/adr/0002-*`:
+
+```
+.agent/                       # built through P5 (80 files on main @ 07ffd5b9)
+├── core/                     # Layer Supertype (unchanged; constitution gains invariants §4)
+├── registry/                 # agents.json + models.json (gains integrator entry, P2′)
+├── profiles/                 # conceptualizer / taskmaster / integrator (+ .yaml pairs, P2′)
+├── contracts/                # ≡ upgrade-doc rules/ (ADR-0002); gains spec-gap + loop contracts
+├── behaviors/                # ≡ upgrade-doc root stages/ + workflows/ (ADR-0002)
+│   ├── stages/               # 01–04 (integrator owns 04)
+│   └── workflows/            # + handling-a-spec-gap.md, handling-a-loop.md
+├── factories/                # workspace-factory + role-factory (templates gain integrator)
+├── skills/                   # index.md + authoring rules (starts empty — settled, §7)
+├── state/                    # ≡ upgrade-doc context/ (ADR-0002): graph, manifest, shards (P4′)
+├── runs/                     # gate.json / resume.json (unchanged)
+├── logs/                     # append-only: diff-log.jsonl, journal, sessions, ci-runs, INCIDENTS
+├── benchmarks/               # + routing fixtures results, loop-detector precision
+├── config/                   # routing.json (gains classifier tier, P4′), FRAMEWORK.json
+├── memory/                   # + working/ episodic/ semantic/ (P3-mem, spec 13)
+├── ledger/                   # + events.jsonl append-only event stream (P3-mem, spec 13)
+├── prompts/                  # + graph/, envelope/, prefixes/, constraints registry (P2′)
+├── tools/                    # + stdlib runtime: bootstrap, router, rebuild, loop_detector,
+│                             #   build_wiki, sidecars, verify (P5′/P6-alt, spec 15)
+├── tests/                    # + fixtures: 50 routing, 10 loop sessions, 5 rebuild (P4′+)
+└── bootstrap.py              # + drop-in entry (P6-alt)
+repo root: docs/{extension-points,compatibility,DIAGNOSTIC-P0}.md, docs/adr/,
+LICENSE, CHANGELOG.md, CONTRIBUTING.md, .gitignore, .github/workflows/ci.yml,
+examples/ (3 worked examples, P6-alt)
+```
+
+## 3. Phase order (supersedes PLAN.md §7) — each gate blocks the next
+
+| Phase | Deliverable | Gate (authored now, executed when shell/CI exists) |
+|---|---|---|
+| P1′ | seed contract updates + `docs/extension-points.md` + LICENSE + CHANGELOG + CONTRIBUTING + .gitignore + `docs/adr/0001` + CI workflow | CI jobs defined: lint (markdown+JSON schema), test, build, verify, `no-paid-leakage`, `extension-points-conformance` |
+| P3-mem | `memory/` 3 tiers + `ledger/events.jsonl` + spec-gap event | `rebuild.py` produces byte-identical state on 5 fixtures (spec 13) |
+| P2′ | integrator role (+.yaml pairs), loop + spec-gap contracts, prompts/ skeleton | profiles/ = 3 roles × (.md+.yaml) + TEMPLATE; no role owns >40% of engine areas |
+| P4′ | cascade router: rules → keyword classifier → FUZZY (<0.6) + hydrator | 50 routing fixtures: rules ≥60%, classifier ≥30%, FUZZY <10%; every FUZZY logged |
+| P5′ | `tools/build_wiki.py` + `sidecars.py` + `docs/compatibility.md` + CONTEXT/HANDOFF refresh | `build_wiki.py --check` exits 0, identical output ×2; CONTEXT lists every file |
+| P6-alt | bootstrap + executor + verifier + loop_detector + rebuild + export path | 10 fixture sessions; loop precision ≥0.8; upgrade+downgrade fixtures pass (WA-COMMERCIAL §5.3) |
+| P6 | TypeScript runtime migration | byte-identical to P6-alt on all fixtures |
+| P7 | Apex instantiation (paid side) | out of scope here — recorded in compatibility.md |
+
+P1–P5 (executed, commit `07ffd5b9`) are accepted as the base; P1′–P5′ revise/extend
+them in place via the edit protocol (diffs/appends).
+
+## 4. Hard invariants (WA-APS-001 §3.4, enforced by constitution rev + verifier)
+
+1. No suppression (`# noqa`, `# type: ignore`, skipped checks, threshold lowering).
+2. No fabricated tool results — every `tool_result` has a real exit code/output.
+3. No routing without a typed `RouteDecision`; prose routing is a bug.
+4. No prose handoffs between agents — agent-facing messages are typed JSON.
+5. No state without a ledger event — if it is not in `events.jsonl`, it did not happen.
+6. No spec gap without a stop — ambiguity ⇒ `spec_gap` event + stop, never a guess.
+7. No loop without detection — the detector runs every turn; `halt` stops the session.
+8. No sidecar drift — `sidecars.py --check` in CI; every >40-line source has a sidecar.
+
+## 5. Commercial boundary (WA-COMMERCIAL, enforced in this repo)
+
+- This repo is 100% MIT, stdlib-only (Python 3.11+), offline, zero paid deps.
+- Extension points EP-1…EP-8 ship here as: interface + wire JSON schema + reference
+  implementation (open-source) + stub + conformance test (`docs/extension-points.md`,
+  spec 14).
+- Paid may not: modify core, fork, require network from open source, require a
+  provider, put paid data in the open ledger schema (namespaced `apex.*`/`gemui.*`
+  only, preserved-then-ignored).
+- Open source may not: ship license flags, degrade without paid, depend on paid libs.
+- Data portability: sessions JSONL, ledger JSONL append-only, memory markdown+YAML,
+  wiki static HTML (JS optional), `wa export --format=open-source` lossless —
+  upgrade/downgrade fixtures are release gates.
+
+## 6. Acceptance additions (supersedes PLAN.md §8; items 1–9 carry over)
+
+10. `python .agent/bootstrap.py` runs from a clean copy and validates the seed.
+11. 50 routing fixtures pass the cascade distribution gate (P4′).
+12. Loop detector precision ≥ 0.8 on 10 fixture sessions (P6-alt).
+13. `rebuild.py --from-events` restores byte-identical state from 5 fixtures (P3-mem+).
+14. `docs/compatibility.md` exists at v1.0 and states framework↔Apex↔GemUi versions.
+15. `no-paid-leakage` grep is clean: no `enterprise|license|apex|gemui` code branches
+    in `.agent/ tools/` (doc references only).
+
+## 7. Settled decisions (close PLAN.md §9 open questions)
+
+- **Skill library starts empty** (Flaw 7): auditable-by-construction; users build or
+  import via the skill-rewrite process. Rationale recorded in README + skills/index.
+- **Model tiers stay placeholders** until P6-alt runtime work needs them.
+- **Child naming**: `workspaces/<name>/` default, stamp-out per spec 08.
+- **GemUi** (Flaw 6): out of scope for this repo. The framework produces the consumer
+  surface (wiki, `llms.txt`, session/ledger records) that GemUi reads; the consumer
+  contract lives in `docs/extension-points.md` EP-5/EP-6. No GemUi work in any phase.
+
+## 8. Language policy v2 (supersedes PLAN.md §11)
+
+- **Now (no shell):** markdown contracts, JSON state/config, YAML profile front
+  matter. All Python/TS code is authored in P5′/P6-alt and executes when shell/CI is
+  available (gates authored, marked deferred — per `.agent/contracts/verification.md`).
+- **P6-alt (default runtime):** Python 3.11+ stdlib only. `tools/` + `bootstrap.py`.
+- **P6 (migration):** TypeScript, byte-identical to P6-alt on all fixtures; only when
+  node/tsc verified on device.
+- **Skills:** Python scripts under `skills/` allowed (unchanged).
+
+
+===== HANDOFF (HANDOFF.md) =====
+
+# HANDOFF
+
+## State
+
+- Workspace: AGENT (`/storage/emulated/0/AGENT`), file-tools-only session (no shell).
+- Cloud home: github.com/jcham2024-arch/Agenticplatformsetup — `main` @ **07ffd5b9**
+  (P1–P5 build `7223c9df`, blob/path repair `07ffd5b9`, v2 ingestion in progress).
+- Execution record: `.agent/logs/sessions/2026-11-26-p1-p5-build.md` + git history.
+  (The SDD ledger `.superpowers/sdd/BUILD-STEPS/progress.md` was lost in a local
+  workspace rewind at 2026-11-27T01:08:47Z; commits are the record now.)
+- 2026-11-27 events: external repo review caught sha-rotated blob/path assignments
+  in `7223c9df` (root + ~20 framework files held neighboring content) → repaired in
+  `07ffd5b9` (verified by raw-content fetches); workspace rewind deleted local
+  `.agent/` + root contract files → CONTEXT/HANDOFF restored from file-history,
+  remote is canonical; WA-APS-001 + WA-COMMERCIAL-001 ingested (PLAN-2.md, specs
+  13–15, BUILD-STEPS §v2, scaffolding).
+
+## Committed Changes (built this session)
+
+| # | Change | Files |
+|---|---|---|
+| 1 | P1 core contract | `AGENTS.md`, `.agent/core/{agent,constitution,protocol}.md`, `.agent/{README.md,VERSION}` |
+| 2 | P2 structure | `registry/` (2), `profiles/` (4), `contracts/` (6), `behaviors/stages/` (4), `behaviors/workflows/` (4) |
+| 3 | P3 state + logs | `logs/` (4 files + `sessions/`; `builds/` lands at first build output), `state/` (2), `runs/` (2), `benchmarks/` (2), `config/routing.json`, `FRAMEWORK.json`, `.env.example` |
+| 4 | P4 factories | `workspace-factory/` (README + 18 templates), `role-factory/README.md` |
+| 5 | P5 verification | `CONTEXT.md`, edit dry run (`specs/_selfcheck-seed.md` + diff-log sc-0001…0004), session summary, this file |
+| 6 | P3-mem (v2) | `memory/` 3 tiers + 6 lessons + episodic chain, `ledger/events.jsonl` (backfilled), spec-gap + loop workflows (BUILD-STEPS §v2 steps 5–7) |
+
+## What Remains
+
+| Task | Status | Notes |
+|---|---|---|
+| P6 git init + .gitignore | blocked | needs shell |
+| P6 node/tsc gate | blocked | verify before any `src/` work; absent ⇒ stop and ask |
+| P6 TypeScript `src/` | blocked | specs 01+09 (domain/repositories/services/cli) |
+| P6 validators + generators | blocked | check-lines, build-graph, build-wiki (+llms.txt), framework-sync, stamp |
+| P6 hooks + gate watcher | blocked | edit-protocol enforcement at tool boundary |
+| P1′ scaffolding | done this pass | docs/extension-points.md, LICENSE, CHANGELOG, CONTRIBUTING, .gitignore, adr/0001+index, ci.yml (authored) |
+| P3-mem | done this pass | memory/ 3 tiers (6 lessons seeded, episodic genesis + chain index), ledger/events.jsonl (5 backfilled entries), handling-a-spec-gap.md + handling-a-loop.md; gates: 1–3 met, 4–5 authored (spec 13) |
+| P2′ → P6-alt | pending | per BUILD-STEPS §v2; gates authored, execute when shell/CI exists |
+| registry/models.json tiers | open | placeholders `unassigned` until operator picks models |
+| skills library | open | starts empty — settled (PLAN-2 §7, rationale in README/CONTRIBUTING) |
+| 4 instruction MDs not attached | open | ROUTER-EXECUTOR-REVISION, DEFAULT-STATE-PUNCHLIST, APEX-VERIFICATION-HARDENING, PROJECT-FAMILY-ARCHITECTURE — attach before P4′/P5′ if they change the router/executor split |
+
+## Unresolved Issues
+
+1. JSON files (agents.json, models.json, routing.json, FRAMEWORK.json, template
+   registry) are validated by structural read only — no parser offline; machine
+   validation is P6 (`schema_version` gate). Evidence: ledger flags per file.
+2. diff-log fingerprints use bytes/lines, not sha256 (no shell). Corrections live in
+   sc-0004; schema treats `uncomputed:offline` as an error until P6 — accepted,
+   ledgered.
+3. `plans` stale refs fixed pre-build (duplicate step 17, path renames) — pushed
+   fix not yet re-synced to GitHub (repo has pre-fix BUILD-STEPS/PLAN).
+
+## Notes for Next Agent
+
+- P6 hazard: the workspace root already contains a `.git/` directory — inspect it
+  (`git status`, remote, history) before any `git init`; do not blindly re-init.
+
+- Do: read `AGENTS.md` → `core/constitution.md` → your profile before acting.
+- Do: follow `.agent/contracts/edit-protocol.md` — diffs/appends only; journal everything
+  (`logs/diff-log.jsonl` schema in `specs/03`).
+- Don't: edit `core/` in a child; overrides go in marked `> @override` sections.
+- Don't: run P6 steps without the node/tsc gate (constitution rule 4 — no silent
+  fallback).
+- The ledger's Ruling: lines are binding context — read them before deviating.
+
+
+===== Build specs — index (specs/README.md) =====
+
+# Build specs — index
+
+Authoritative index for `specs/`. **Not listed here = not authority.**
+Update this file in the same change that adds/removes a spec.
+
+| File | Covers |
+|---|---|
+| [01-framework-spec.md](01-framework-spec.md) | `.agent/` tree, per-file purpose, kept/dropped/improved vs WorkspaceAlpha |
+| [02-edit-protocol.md](02-edit-protocol.md) | Diff/append-only editing: formats, failure modes, recovery |
+| [03-diff-log-and-rebuild.md](03-diff-log-and-rebuild.md) | `diff-log.jsonl` schema, WAL ordering, snapshot + replay rebuild |
+| [04-roles-and-protocol.md](04-roles-and-protocol.md) | conceptualizer/taskmaster roles, message contract, gates |
+| [05-constitution-draft.md](05-constitution-draft.md) | Hard-rules draft for `.agent/constitution.md` |
+| [06-observation-and-recovery.md](06-observation-and-recovery.md) | Tool observation contract, error recovery contract |
+| [07-logging-and-benchmarks.md](07-logging-and-benchmarks.md) | logs/ discipline, benchmark metrics and definitions |
+| [08-factory.md](08-factory.md) | Base agent factory: templates, child stamp-out procedure |
+| [09-ts-runtime-design.md](09-ts-runtime-design.md) | P6 TS core: descriptors, tools, gates, durable steps, guardrails, hooks (research pass 2) |
+| [10-context-routing.md](10-context-routing.md) | DAG router: rule table, protocol budgets, generated graph, token ceilings (pass 3) |
+| [11-documentation-system.md](11-documentation-system.md) | Sidecar docs, lean code, manifest-driven wiki + llms.txt (pass 3) |
+| [12-apex-merge.md](12-apex-merge.md) | Framework = default state; override layering, FRAMEWORK.json, Apex instantiation (pass 3) |
+| [13-memory-ledger.md](13-memory-ledger.md) | Tiered memory (working/episodic/semantic) + events.jsonl ledger + rebuild (WA-APS-001) |
+| [14-extension-points.md](14-extension-points.md) | EP-1…EP-8, open/paid boundary rules, data portability gates (WA-COMMERCIAL-001) |
+| [15-runtime-stdlib.md](15-runtime-stdlib.md) | Python stdlib runtime (P6-alt): bootstrap, cascade router, loop detector, verifier |
+
+Related outside `specs/`: [PLAN.md](../PLAN.md) (plan, phases, acceptance),
+[instructions/BUILD-STEPS.md](../instructions/BUILD-STEPS.md) (ordered build steps).
+
+
+===== Framework structure (specs/01-framework-spec.md) =====
+
+# Spec 01 — `.agent/` framework structure
+
+Defines every directory and file the framework ships with, its purpose, and where the
+design came from. Target tree in [PLAN.md §5](../PLAN.md). Rule: a directory exists only
+if something real lives in it — no stubs.
+
+## Top-level contract files
+
+| File | Purpose | Source |
+|---|---|---|
+| `AGENTS.md` (root) | Cross-tool pointer contract: read agent.md, then constitution, then profile. <40 lines. | AGENTS.md standard (agents.md); Alpha root AGENTS.md |
+| `.agent/core/agent.md` | Runtime contract: environment facts, stage loop, directory map, live vs deferred commands. | Alpha `.agent/agent.md` (trimmed) |
+| `.agent/core/constitution.md` | Hard rules, always loaded, ≤200 lines. | Alpha constitution.md + Apex AGENT_RULES |
+| `.agent/core/protocol.md` | conceptualizer ↔ taskmaster message DTOs. | Alpha `.agent/profiles/protocol.md` (promoted into core/ — it is load-bearing) |
+| `.agent/README.md`, `VERSION` | Orientation + version. | Both ancestors |
+| `.agent/src/` (P6) | TypeScript domain model, repositories, services, CLI. | PoEAA layering (new) |
+
+## Directories
+
+### registry/ — one registry, one ladder
+`agents.json`: the only agent registry. Entries use the TS-systems descriptor shape
+(id, name, instructions pointer, model tier, tools, disallowedTools, mcp, maxTurns,
+memory — [09-ts-runtime-design.md](09-ts-runtime-design.md)). `models.json`: tier ladder
+with placeholders; `model` is a tier string resolved through it (provider-agnostic).
+*Improvement:* Alpha shipped `agents.json` + `agents-index.json` + `agent-cards.json`
+(three overlapping registries) — collapsed to one. Anything that needs an index
+generates it from this file; generated files live in `state/`, never in `registry/`.
+
+### profiles/ — role subclasses of core/
+`conceptualizer.md` (human-facing: owns all human communication, locks scope, presents
+results), `taskmaster.md` (subagent-facing: plans, supervises, integrates; never talks
+to the human), `TEMPLATE.md` (for future specialists), `README.md` (ownership table:
+every directory and file has one owner; no owner = bug).
+*Improvement:* Alpha's 9 profiles → 2 + template, per user decision. Manager/dispatcher
+roles fold into taskmaster. Profiles inherit core/ (Layer Supertype) and add only
+role-specific behavior.
+
+### contracts/ — segregated interfaces (was rules/)
+`edit-protocol.md`, `observation.md`, `recovery.md`, `verification.md`,
+`context-budget.md`, `README.md` (which contract loads in which stage). Contracts are
+NOT always-loaded; the constitution is. Behaviors depend on these interfaces, never on
+concrete tools (dependency inversion). *Source:* agent-harness-construction (observation
++ recovery contracts); Alpha rules/orchestration.md + verification.md (absorbed).
+
+### behaviors/ — application layer (use cases)
+`stages/`: `01-navigate.md` (read constitution, profile, journal, index; state what you
+know), `02-plan.md` (scope lock, plan, approval gate), `03-execute.md` (diff/append
+edits, journal every mutation), `04-verify.md` (run checks, exit codes, log session,
+update journal). `workflows/`: `new-task.md`, `handoff.md`, `add-skill.md`,
+`rebuild-file.md`. Stages compose contracts on demand (interface segregation).
+*Source:* Alpha stages/ + workflows/ (kept, grouped as the application layer).
+
+### factories/ — object factories
+`workspace-factory/`: templates + stamp-out procedure for child workspaces (Abstract
+Factory + prototype). `role-factory/`: instantiates agent instances from
+`registry/agents.json` descriptors. See [08-factory.md](08-factory.md). *Source:* user
+decision ("this is the base agent factory"); Alpha factory/ was an empty placeholder.
+
+### skills/ — local library (Python allowed)
+`index.md` (single source of truth), authoring rules file. Starts empty of actual
+skills. Skill scripts may be Python (user language policy); framework logic is
+TypeScript (PLAN §11). *Improvement:* Alpha had `.agent/skills/` + a 35 MB generated `.context/skill-index.json`
+that could drift; one index, generated copies forbidden outside `state/`.
+
+### state/ — regenerable
+`snapshots/` for rebuild points, generated indexes. Never append-only data. Any build
+step may wipe it safely. *Improvement:* Alpha's `.context/` mixed generated artifacts,
+human config, and append-only events so `clean-generated` could destroy provenance.
+
+### runs/ — durable run state
+Per-task gate/resume files (`gate.json`, `resume.json`). Durable across restarts
+(unlike state/), tiny, removed only after FINAL-REPORT. Gate semantics in
+[09-ts-runtime-design.md](09-ts-runtime-design.md).
+
+### logs/ — append-only
+`diff-log.jsonl`, `sessions/`, `builds/`, `ci-runs.md`, `INCIDENTS.md`, `journal.md`.
+Never cleaned by any build step. See [07-logging-and-benchmarks.md](07-logging-and-benchmarks.md).
+*Source:* Apex logging convention (user requirement carried over from Apex project).
+
+### benchmarks/ — measurement
+`README.md` (definitions) + `metrics.jsonl`. Metrics: task completion rate, retries per
+task, pass@1 / pass@3, cost per successful task, plus edit-protocol metrics (apply
+success rate, lazy-edit rate). *Source:* agent-harness-construction benchmarking list.
+
+### config/ — composition root + integrations
+`routing.json` (rule table + protocol budgets + ceiling, spec 10), `FRAMEWORK.json`
+(template version + snapshot hash + skip list, spec 12), `.env.example` (key names
+only; real keys in `.agent/.env`, gitignored). MCP server declarations use the
+`.mcp.json` pattern when needed. `local/` (gitignored) holds per-machine overrides.
+
+## Dropped from Alpha (with reasons)
+
+- Python tool suite (18 scripts, mcp/server.py, PyPI bootstrap) — offline-hostile; P6
+  rebuilds a minimal stdlib set only.
+- `.context/`, `.wiki/` generated surfaces — replaced by `state/`.
+- 22 profile files, 3,520-skill library — ported only as TEMPLATE + empty index.
+- `harness/`, `lifecycle/`, `cost/`, `plugins/` — empty stubs in both ancestors; gone.
+- `quarantine/`, `reports/`, `ecosystem/`, `observability/`, `retrieval/`, `security/`,
+  `templates/` as separate dirs — no current content; features they stubbed (quarantine
+  of risky skills, reports) re-enter only when a real need appears, per lazy-default.
+
+## OOP mapping (PoEAA)
+
+- **Layering**: interface (AGENTS.md, core/agent.md, profiles/) · application workflow
+  (behaviors/, factories/) · domain (core/constitution.md, core/protocol.md,
+  contracts/, registry/) · data source (logs/, state/). Every layer earns its cost;
+  no pass-through layering; lower layers never reach into interface concerns.
+- **Inheritance**: core/ is the Layer Supertype — every profile and every child
+  workspace inherits it verbatim; profiles subclass it (conceptualizer, taskmaster,
+  TEMPLATE as abstract base). Children override only in marked "Local rules" sections
+  (open-closed); substitutability = a stamped child passes the same base checks.
+- **Composition**: registry, logs, state, skills, benchmarks, config are modules the
+  workspace is composed of; config/routing.json is the composition root.
+- **Persistence patterns**: logs/diff-log.jsonl is the Unit of Work write-ahead log;
+  src/repositories (P6: DiffLogRepository, SnapshotStore) hide JSONL access; message
+  types in core/protocol.md are DTOs (transport shapes, not domain models).
+
+## Invariants
+
+1. `logs/` is append-only; nothing in the tree may rewrite or delete it.
+2. `registry/` and `skills/index.md` are the single sources; duplicates forbidden.
+3. `state/` is disposable; anything that cannot be regenerated must not live there.
+4. Every file ≤200 lines; splits carry cross-references (Apex rule).
+5. Hierarchy follows the OOP mapping: contracts are interfaces; behaviors never call
+   concrete tools directly; core/ is the only inheritance root.
+6. Every JSON state/config file carries `schema_version`: additive-only evolution,
+   unknown fields ignored, missing required fields are errors, breaking change =
+   version bump + a `core/migrations/` step, downgrades refused. Markdown overrides
+   use `> @override <reason>` (spec 12 layering).
+7. Languages per task (PLAN §11): TypeScript for deterministic logic, markdown for
+   contracts (source of truth), JSON for state/config (schema_version'd), Python only
+   under skills/. No YAML mirrors — one format per artifact (Alpha's json+yaml sync
+   tooling was cut).
+
+
+===== Edit protocol (specs/02-edit-protocol.md) =====
+
+# Spec 02 — Edit protocol (diffs and appends only)
+
+User scope rule: **all edits to existing files happen only as diffs or appends.**
+This spec defines the formats, when each applies, failure modes, and recovery.
+
+## Rules
+
+1. **New files**: create freely (`op=add`), still journaled.
+2. **Existing files — default: targeted replace.** Unique anchor replace
+   (`old_string`/`new_string` semantics) or unified diff (`apply_patch`). Anchor must
+   match exactly one location; ambiguous match = failed edit, expand context and retry.
+3. **Existing files — appends** for journals, logs, changelogs, and any file designed
+   as append-only. Never insert into or rewrite an append-only file.
+4. **Whole-file rewrite** allowed only when the file is new OR under ~300 tokens, and
+   only via a diff-log entry (`op=replace`). Rationale: anchor overhead exceeds content
+   for tiny files; large rewrites risk truncation corruption (Aider evidence: whole-file
+   applies always but cost scales with size and tail truncation is silent).
+5. **No bash/sed/heredoc editing** of workspace files. Edits go through the harness file
+   tools (`edit_file`, `multi_edit`, `apply_patch`), which enforce matching and report
+   failure instead of corrupting.
+6. **Every mutation gets a diff-log entry** (see [03-diff-log-and-rebuild.md](03-diff-log-and-rebuild.md))
+   in the same change, appended to `.agent/logs/diff-log.jsonl`.
+
+## Format guidance (evidence)
+
+- Unique-anchor replace (search/replace) is the default: strongest on larger models;
+  fails loudly on non-unique anchors (OpenHands `str_replace_editor`, Claude Code Edit).
+- Unified diff is the alternative for multi-file or many-hunk changes; harness should
+  apply hunks flexibly (ignore `@@` line numbers, tolerate indentation drift, split
+  hunks) — Aider measured 9x fewer edit errors with flexible application.
+- A lint/sanity check immediately after edit + re-view of the edited region is the
+  SWE-agent lesson (range-edit + immediate feedback = 18.0% vs 10.3% SWE-bench Lite).
+
+## Failure handling
+
+| Failure | Response |
+|---|---|
+| Anchor not found | Re-read file; fix anchor (whitespace/indentation drift); retry once with expanded context. |
+| Anchor matches multiple | Expand context until unique; never use replace-all blindly. |
+| Patch hunk fails to apply | Re-read current file; rebuild the diff against current content; never re-run unchanged. |
+| Edit tool unavailable/read-only workspace | Stop and report; never work around via shell, run-as, or another tool. |
+| Post-edit sanity check fails | Revert via diff-log rebuild (03 §Rebuild), then re-apply corrected diff. |
+
+## Enforcement
+
+Markdown rules are advisory; enforcement lands at the tool boundary (P6 hooks/scripts
+that verify each mutation produced a diff-log entry). Until then: stage 04 verify step
+checks that every file touched this session has a journal entry.
+
+## Metrics to collect (benchmarks/)
+
+- apply success rate (successful edits / edit attempts)
+- lazy-edit rate (edits that silently no-op)
+- retries per successful edit
+- token cost per edit operation
+
+
+===== Diff log and rebuild (specs/03-diff-log-and-rebuild.md) =====
+
+# Spec 03 — Diff log and rebuild-to-any-state
+
+User scope rule: **rebuild a file to any state**, with a **lean diff log**.
+
+## The log
+
+`.agent/logs/diff-log.jsonl` — append-only, one JSON object per line, UTF-8.
+Never rewrite, never reorder, never delete. Compaction (if ever needed) happens only
+by archiving to `state/` with a snapshot, never in place.
+
+### Schema (one line)
+
+```json
+{"id":"uuid4","ts":"2026-01-01T00:00:00Z","agent":"taskmaster","session":"s-001","seq":3,
+ "path":"src/a.py","op":"modify","before_sha":"<sha256>","after_sha":"<sha256>",
+ "diff":"<unified diff or anchored replace text or null>","parent":"<previous entry id or null>",
+ "meta":{"tool":"edit_file","bytes":412}}
+```
+
+Field rules:
+
+- `id`: uuid4; `parent`: id of the previous entry for the same `path` (chain), else null.
+- `seq`: monotonic per log (global append counter, derived from line count at append time).
+- `op`: `add` | `modify` | `replace` | `append` | `delete` | `rename`.
+  `append` entries carry the appended text in `diff` and no anchor. `add` carries the
+  full initial content in `diff`. `delete`/`rename` set `after_sha` accordingly.
+- `before_sha`/`after_sha`: SHA-256 of file content before/after the mutation
+  (empty file = sha of empty string). `rename` also records `"rename_from"`.
+- `diff`: unified diff for `modify`/`replace`; appended text for `append`; full content
+  for `add`; null when operation is structural only.
+
+## Ordering guarantee (write-ahead discipline)
+
+Append the log entry **immediately after** the mutation succeeds and **before** any
+other file work continues. A crash between mutation and append leaves the file ahead of
+the log; stage 04 verify detects this as a `before_sha` mismatch on the next entry and
+repairs by re-snapshotting (never by silently re-writing history).
+
+Run-state vs file-state (revised by spec 13): the diff log is the FILE-state WAL;
+`.agent/ledger/events.jsonl` is the SESSION-state WAL (typed events, replayed by
+`tools/rebuild.py`). Per-step run records live in the session log (`{stepId,
+status, result, ts}`). A file mutation appears in both. Claude SDK's split (sessions
+persist conversation; file checkpointing persists files) matches this design.
+
+## Rebuild-to-any-state
+
+Given a target `path` and a point in time (entry `id` or `seq`):
+
+1. Find the latest **snapshot** of that file at or before the target: `state/snapshots/`
+   stores the last verified content per file (written every N=50 entries for that path,
+   or at session end, whichever first; snapshot filename: `<sanitized-path>.<seq>.<sha8>`).
+2. Start from the snapshot (or, if none, from `op=add`'s `diff` full content).
+3. Replay log entries for that path in `seq` order up to the target, applying each
+   `diff`/append text.
+4. Verify after every step: current hash must equal the entry's `after_sha`.
+5. **Any hash mismatch or chain gap = corruption. Stop. Report. Never skip an entry.**
+6. Result: rebuilt content + the list of entries replayed, written to the session log.
+
+Outside-the-log mutations (manual edits, tools that bypass the protocol) are the main
+corruption source; they are detected by step 4 and must be reconciled by hand before
+any further replay. The log is the authority; the working tree is downstream of it.
+
+## JSON Patch (RFC 6902): not used for code
+
+Raw unified diff + SHA-256 is universal, human-reviewable, and sufficient for text
+files. JSON Patch applies only to structured JSON state files if a need appears;
+documented here so the decision is recorded, not re-litigated.
+
+## What exists elsewhere (avoid rebuilding it)
+
+- Git (P6) already gives full-tree snapshots and diffs; the diff log exists because
+  commit granularity is coarse and messages are prose, not schema. Log entries may
+  reference a git SHA in `meta` once git exists.
+- AndroidHarness `file_history`/`file_restore` is platform-level undo; the diff log is
+  the framework-level, portable journal that works in any harness.
+
+## Snapshot lifecycle
+
+- Snapshots are **regenerable state** (that is their purpose) but also the replay
+  shortcut — so they are verified, not blindly trusted: a snapshot whose sha does not
+  match the log entry at its `seq` is discarded and replay starts from `add`.
+- Rebuild procedure lives as a runbook: `.agent/behaviors/workflows/rebuild-file.md`.
+Persistence note (PoEAA): the log is the Unit of Work write-ahead log; P6 TypeScript
+accesses it only through a DiffLogRepository (`src/repositories/`) — no caller reads or
+writes `logs/` directly.
+
+
+===== Roles and message protocol (specs/04-roles-and-protocol.md) =====
+
+# Spec 04 — Roles and message protocol
+
+Role set (revised by WA-APS-001 Flaw 4 fix): **conceptualizer + taskmaster +
+integrator**, plus TEMPLATE for future specialists. Specialists are added when a
+repeated need appears, never pre-built. Each profile ships as `.md` + `.yaml` pair
+(gate: 3+3 + TEMPLATE).
+
+## Roles
+
+### conceptualizer (human-facing)
+- Owns ALL human communication: clarifies intent, locks scope, presents results.
+- Never delegates human conversation to subagents.
+- Performs stage 01 (navigate) and stage 02 (plan) for any human request; issues the
+  scope lock; grants approvals that gates require.
+- Decides escalate-vs-act: destructive, publishing, or scope-changing decisions go to
+  the human (constitution rule).
+
+### taskmaster (subagent-facing)
+- Planning, supervision, integration, synthesis. Never talks to the human directly;
+  communicates through STATUS/ESCALATION messages the conceptualizer relays.
+- Executes stage 03 (execute) under an approved scope lock; hands outputs to the
+  integrator for stage 04 (verify).
+- Folds the dispatcher/manager role of the Alpha framework: one role plans, delegates,
+  and integrates worker inputs; no separate manager profiles.
+
+### TEMPLATE.md
+Contract for future specialists: name, owner, inputs, outputs, allowed tools, the two
+protocol messages it may send/receive. A profile that cannot fill the template is not
+created.
+
+### integrator (verification-facing, added by WA-APS-001)
+- Merges worker outputs, runs the verifier, owns the final acceptance check: reads
+  the diff log, runs checks, decides done-or-loop-back (the RUN-PROTOCOL discipline
+  previously overloaded onto taskmaster).
+- Owns the loop-detector response: `warning` logged, `halt` stops the session and
+  notifies the human (spec 15).
+- Smallest role, most critical: no delegation, no scope changes — verification only.
+
+Profiles subclass core/ (Layer Supertype): they inherit the constitution and runtime
+contract and add only role-specific behavior. Protocol messages are DTOs — transport
+shapes at the boundary, never carrying domain logic.
+
+## Ownership table (profiles/README.md)
+
+| Area | Owner |
+|---|---|
+| Human communication, scope, approvals | conceptualizer |
+| Plans, delegation, dispatch | taskmaster |
+| Integration, verification, acceptance, loop response | integrator |
+| Rules/, stages/ content | taskmaster (edits via protocol below) |
+| logs/, benchmarks/ | taskmaster |
+| factory/, profiles/ | conceptualizer |
+
+## Message protocol (conceptualizer ↔ taskmaster)
+
+Typed messages, from Alpha's protocol.md (kept because it is load-bearing):
+
+| Type | Direction | Meaning |
+|---|---|---|
+| SCOPE-LOCK | conceptualizer → taskmaster | Approved objective + constraints; taskmaster may not exceed it |
+| PLAN-READY | taskmaster → conceptualizer | Plan + open questions, awaiting approval |
+| APPROVAL | conceptualizer → taskmaster | Go, with any plan amendments |
+| STATUS | taskmaster → conceptualizer | Progress + what changed; no approval needed |
+| ESCALATION | taskmaster → conceptualizer | Blocked or decision needed; includes options + recommendation |
+| FINAL-REPORT | taskmaster → conceptualizer | Result, evidence (commands + exit codes), journal/log paths |
+
+Rules:
+
+1. A task starts only under an active SCOPE-LOCK. Drift beyond scope = ESCALATION, not
+   improvisation.
+2. Destructive or irreversible actions inside scope still require APPROVAL
+   (constitution: escalate, don't guess).
+3. FINAL-REPORT must cite evidence (exact commands, exit codes, file paths); claims
+   without evidence are a protocol violation (constitution: report honestly).
+4. Every ESCALATION carries ≥2 options and a recommendation — the recipient should be
+   able to answer, not investigate.
+5. Gates are interrupts (LangGraph semantics): an APPROVAL/ESCALATION persists
+   `.agent/runs/<task-id>/gate.json` and blocks; resume arrives as `resume.json`,
+   validated against a typed response schema; stages re-run idempotently, skipping
+   completed steps. Message payloads are typed (Zod in src/domain/messages.ts, P6) with
+   an inputFilter policy deciding how much session history the receiving role sees.
+6. In a single-agent session (no real subagents), the same messages become the
+   agent's self-discipline: the agent writes the SCOPE-LOCK and PLAN-READY content into
+   the session log before executing. The contract survives without an orchestrator.
+
+## Why three roles hold up (evidence)
+
+WA-APS-001 Flaw 4: two roles make taskmaster a god-role (planning + supervision +
+integration + verification). The hierarchical-orchestration evidence splits manager
+(global planning, dispatch) from executor verification: taskmaster decomposes and
+dispatches; integrator merges, verifies, and gates on acceptance. RUN-PROTOCOL
+discipline lives in the integrator.
+
+Anthropic's orchestrator-workers pattern: one role decomposes and delegates, workers
+execute, results synthesize — fits multi-file work; strong systems add exactly what this
+protocol has: scope lock, approval gates, escalation. LangGraph supervisor implementations
+converge on the same shape. Additional roles (reviewer, researcher) plug in as TEMPLATE
+profiles when benchmarks show a need — not before.
+
+
+===== Constitution draft (specs/05-constitution-draft.md) =====
+
+# Spec 05 — Constitution draft
+
+Content draft for `.agent/constitution.md` (always loaded, ≤200 lines, hard rules).
+Merged from Alpha constitution (10 rules) and Apex AGENT_RULES (prohibitions as build
+failures, reading protocol, stop triggers). Final wording set in build step P1-3.
+
+## Reading protocol (session start, ordered)
+
+1. `.agent/core/agent.md` → 2. this constitution → 3. assigned profile →
+   4. `.agent/behaviors/workflows/` runbook for the task type → 5. any contract file
+   the stage requires.
+   Stop and report if any of 1–3 is missing. Do not guess from memory of other
+   workspaces.
+
+## Hard rules
+
+1. **Trust the tree.** Docs describe the workspace; the tree is the truth. When a doc
+   disagrees with the file tree or a check command, the check wins and the doc gets
+   fixed in the same session.
+2. **Edits are diffs or appends.** Existing files change only via the edit protocol
+   (specs/02). Every mutation gets a diff-log entry (specs/03). A file changed without
+   a journal entry is a protocol violation, caught at stage 04.
+3. **No silent failure.** Every command that can fail reports the failure and a non-zero
+   exit code. A check not run is a check that failed. Never fabricate success.
+4. **No silent fallback.** If the intended path fails, stop and report; never switch to
+   an easier path without saying so.
+5. **Report honestly.** Every claim of "done", "passing", "green" cites the command
+   output, exit code, or SHA behind it. Evidence beats assertion.
+6. **Escalate, don't guess.** Destructive changes, publishing, scope changes, and
+   anything irreversible go to the human. An ESCALATION carries options and a
+   recommendation.
+7. **Behavior-preserving by default.** Refactors keep observable behavior; tests pass
+   before and after; new behavior gets a failing check first.
+8. **One owner per area.** Ownership table in profiles/README.md. An area with no owner
+   is a bug, not a free-for-all.
+9. **Files ≤200 lines.** Longer files are split into named parts with cross-references;
+   the split is recorded in CONTEXT.md in the same change.
+10. **CONTEXT.md is the index.** "Not listed = not authority." Index updates land in the
+    same change as the files they describe.
+11. **Append-only logs are sacred.** Nothing rewrites, reorders, or deletes `logs/`.
+    Correction happens by a new entry, never by editing history.
+12. **Generated artifacts are never hand-edited.** `state/` may be wiped by any
+    rebuild; nothing that cannot be regenerated lives there. Same for `wiki/` and
+    generated `llms.txt` — regenerate, never patch HTML by hand.
+13. **Secrets never enter the tree.** Keys live in `.agent/.env` (gitignored);
+    `.env.example` names keys only. A leaked key is rotated, not committed.
+14. **Stop triggers.** Stop and report when: required entry files missing; workspace
+    read-only and a write is needed; a check fails twice after re-reading state;
+    scope exceeds the active SCOPE-LOCK; any destructive operation is requested.
+15. **Schemas are contracts.** Every JSON state/config file carries `schema_version`;
+    evolution is additive-only; missing required fields are errors, never silently
+    defaulted; a breaking change bumps the version and ships a `core/migrations/`
+    step.
+
+## Runtime invariants (WA-APS-001 §3.4; enforced by the P6-alt verifier)
+
+1. No suppression: no `# noqa`, `# type: ignore`, skipped checks, threshold lowering.
+2. No fabricated tool results — every `tool_result` carries a real exit code/output.
+3. No routing without a typed `RouteDecision`; prose routing is a bug.
+4. No prose handoffs between agents — agent-facing messages are typed JSON.
+5. No state without a ledger event (`ledger/events.jsonl`, spec 13) — if it is not
+   in the ledger, it did not happen.
+6. No spec gap without a stop — ambiguity ⇒ `spec_gap` event + stop, never a guess.
+7. No loop without detection — the detector runs every turn; `halt` stops the
+   session for the human (lexicon + signals in spec 15).
+8. No sidecar drift — `sidecars.py --check` in CI; every >40-line source has a sidecar.
+
+## Tone
+
+Terse, factual, no emoji. Fragments fine. Code, paths, commands, numbers verbatim.
+
+## Anti-rules (what this constitution is NOT)
+
+- Not a style guide (contracts/context-budget.md owns load discipline).
+- Not language-specific (Apex's Java prohibitions were structure only — the structure
+  is adopted, the Java specifics are not).
+
+
+===== Observation and recovery (specs/06-observation-and-recovery.md) =====
+
+# Spec 06 — Observation contract and error recovery contract
+
+Source: agent-harness-construction. These two contracts make tool results and failures
+actionable instead of opaque — the biggest lever on completion rate.
+
+## Observation contract
+
+Every tool response the framework produces (scripts, validators, workflow outputs)
+reports four fields:
+
+| Field | Content |
+|---|---|
+| `status` | `success` \| `warning` \| `error` |
+| `summary` | one line: what happened |
+| `next_actions` | 1–3 concrete follow-ups (command or file to touch next) |
+| `artifacts` | paths / IDs produced or touched |
+
+Example (validator output):
+
+```
+status: error
+summary: 2 of 31 files exceed 200-line cap
+next_actions: run src/cli/check-lines.ts after splitting specs/03; re-run registry validation
+artifacts: .agent/logs/builds/2026-01-01-linecheck.log
+```
+
+Harness-native tools (edit_file, apply_patch, ...) already return structured results;
+the contract binds anything the framework itself executes or documents as a step.
+Anti-pattern (banned): output that says what happened but not what to do next.
+
+## Error recovery contract
+
+Every error path in framework code and runbooks defines:
+
+1. **root cause hint** — the 1–2 most likely causes, checked in order;
+2. **safe retry** — the one corrected retry that is allowed (with what input change);
+3. **stop condition** — when to stop retrying and escalate.
+
+Example (edit protocol failure):
+
+```
+root cause hint: anchor drifted (whitespace/indentation) or file changed since last read
+safe retry: re-read the file, rebuild the diff against current content, retry once
+stop condition: second failure → stage 04 reports; rebuild from diff log if tree corrupted
+```
+
+This shape is mandatory in: runbooks (behaviors/workflows/), validator outputs, and the
+recovery column of spec tables. An error message without next_actions is a bug.
+
+## Context budget contract (contracts/context-budget.md)
+
+1. Always loaded: constitution + active profile only. Everything else loads on demand
+   via contracts/README and the CONTEXT.md index.
+2. References over inlining: point at files; never paste long documents into prompts.
+3. Compact at stage boundaries, not arbitrary token thresholds: stage transitions are
+   the natural compaction points — archive the stage's session-log tail to logs/, write
+   a summary, snapshot state; the next stage loads the summary, never the raw log
+   (Claude SDK PreCompact/PostCompact pattern).
+4. One registry, one index, one log — context duplicates forbidden (spec 01 invariants).
+
+## Tool granularity (for the P6 script layer)
+
+- Micro-tools for high-risk operations (delete, rebuild-overwrite, secret touch).
+- Medium tools for the common read/edit/search/journal loop.
+- No catch-all tool; no macro-tool unless round-trip overhead is measured to dominate.
+- Stable, explicit names; narrow schema-first inputs; deterministic output shapes
+  (the observation contract above).
+
+## Hook registry and permission order (Claude Agent SDK pattern, P6)
+
+Checked in order at the tool boundary: 1. PreToolUse hooks (edit-protocol check before
+any mutation; veto with reason) → 2. deny rules (hard-blocked tools/paths) → 3. ask
+rules (APPROVAL gate, runs/<task>/gate.json) → 4. permission mode (config/routing.json)
+→ 5. allow rules. PostToolUse audits; Stop hook flushes run state. Hooks are TS
+callbacks in a registry file; a tripped guardrail (spec 09) halts the run with an
+ESCALATION. Hard denies live outside the callback so they survive a buggy core.
+
+
+===== Logging and benchmarks (specs/07-logging-and-benchmarks.md) =====
+
+# Spec 07 — Logging discipline and benchmarks
+
+Apex logging convention (user requirement) ported to this framework. Logs are
+append-only, tracked in git (P6), and indexed in CONTEXT.md.
+
+## logs/ layout
+
+| Path | Content | Format |
+|---|---|---|
+| `logs/diff-log.jsonl` | every file mutation | JSONL, schema in specs/03 |
+| `logs/journal.md` | work / error / lesson / decision entries (stage 03 + 04) | dated entries, one kind per entry |
+| `logs/sessions/YYYY-MM-DD-<slug>.md` | one summary per session | format below |
+| `logs/builds/YYYY-MM-DD/` | raw check/build output per session | named files, e.g. `linecheck.log` |
+| `logs/ci-runs.md` | CI/remote runs | table below |
+| `logs/INCIDENTS.md` | notable failures | format below |
+
+## Formats
+
+### session summary (`logs/sessions/`)
+
+```
+# YYYY-MM-DD <slug>
+Objective:
+Found:
+Changed: numbered, typed like `fix(S3.1): <what>`
+Verified: <command> → <exact exit code>, log path
+Open items:
+```
+
+### ci-runs.md
+
+`| run# | date | branch | sha | result |` — one row per CI run; result is
+success/failure, never "ok".
+
+### INCIDENTS.md
+
+One entry per notable failure: `failure / root cause / fix / derived rule`.
+The derived rule is the reusable lesson; a rule born from an incident lands in
+contracts/ or core/constitution.md in the same session, referenced from the incident entry.
+
+### journal.md (knowledge log, from Alpha)
+
+Stage 03 appends `work:` and `error:` entries; stage 04 appends `lesson:` and
+`decision:` entries. Stage 01 starts by searching the journal — planning reuses prior
+lessons instead of rediscovering them.
+
+## Verification protocol (stage 04)
+
+- Never claim a check passed from memory. Report the exact command and exit code.
+- Every claim of done/green carries: command, exit code, log path.
+- A check not run is a check that failed (constitution rule 3).
+
+## benchmarks/
+
+`benchmarks/README.md` defines, `metrics.jsonl` records (one object per task):
+
+| Metric | Definition |
+|---|---|
+| completion rate | tasks completed without escalation / tasks attempted |
+| retries per task | re-issued failed actions per completed task |
+| pass@1 / pass@3 | first-attempt and within-3-attempts success on repeated task types |
+| cost per successful task | tokens or runs per success (recorded when measurable) |
+| apply success rate | successful edits / edit attempts (edit protocol) |
+| lazy-edit rate | edits that silently no-op / edits attempted |
+
+Benchmarks exist to drive decisions (add a role, change an edit format, retire a rule).
+A metric nobody acts on gets dropped — keep the log lean, like the diff log.
+
+
+===== Base agent factory (specs/08-factory.md) =====
+
+# Spec 08 — Base agent factory
+
+This workspace is the **base agent factory**: `.agent/` is the source of truth, and
+`factories/` stamps out child agent workspaces. Alpha's `factory/` was an empty
+placeholder; here the function is explicit. Two factories: `workspace-factory/`
+(child workspaces — Abstract Factory + prototype stamp-out) and `role-factory/`
+(agent instances instantiated from `registry/agents.json` descriptors).
+
+## What a child workspace gets
+
+`factories/workspace-factory/templates/` contains the minimal skeleton a child needs to
+run:
+
+```
+factories/workspace-factory/templates/
+├── AGENTS.md                  # pointer contract (root, <40 lines)
+├── core/                      # Layer Supertype: agent.md, constitution.md, protocol.md
+├── profiles/TEMPLATE.md       # role template (subclasses core/)
+├── contracts/                 # edit-protocol + observation (non-negotiable, copied verbatim)
+├── behaviors/                 # 4 stage files + rebuild-file workflow
+├── logs/                      # skeleton: empty diff-log.jsonl, journal.md, sessions/
+├── state/snapshots/           # empty, regenerable
+├── runs/                      # empty; gate.json/resume.json land here per task
+└── registry/agents.json       # child's own registry (starts with the 2 roles)
+```
+
+Deliberately NOT copied: benchmarks (empty), skills (empty), factory/ itself (children
+are not factories by default — opt-in flag), workflows beyond `rebuild-file.md`.
+
+## Stamp-out procedure (manual until P6 script)
+
+1. Choose `name` and `root` (default `workspaces/<name>/` inside this workspace, or an
+   external path if the user says so).
+2. Copy the template tree to `<root>`, preserving relative layout (prototype stamp-out).
+3. In the child: fill `agent.md` environment facts (workspace path, harness, roles),
+   rename placeholders in AGENTS.md, set `registry/agents.json` roles, empty the
+   logs, write `VERSION` = base version + `-child.1`.
+4. Record the stamp-out: append to base `logs/journal.md` (`work:` entry) and add the
+   child to base CONTEXT.md under "children".
+5. Verify: child passes the same checks — files ≤200 lines, CONTEXT.md complete,
+   constitution loads, diff-log exists and is empty.
+
+## Inheritance rules
+
+- **Inherited verbatim (Layer Supertype)**: core/ (agent.md, constitution.md,
+  protocol.md), edit protocol, observation/recovery contract, diff-log schema,
+  constitution rules 2/3/5/11 (edits journaled, no silent failure, honest reporting,
+  append-only logs). The child never modifies these — inheritance, not copying.
+- **Adapted (subclass overrides)**: environment facts, paths, role set (a child may
+  start with 1 role). Overrides live in a marked "Local rules" section; the supertype
+  stays untouched (open-closed).
+- **Composed modules**: benchmarks, skills, extra profiles from TEMPLATE, extra
+  workflows — the child's composition root (its config/) wires what it uses.
+- **Upgrade = re-stamp changed core files via diffs** (edit protocol), bump the
+  VERSION suffix. Substitutability check: the upgraded child passes the base checks.
+
+## Versioning
+
+Base `.agent/VERSION` is semver-ish. Children record the base version they were
+stamped from in their `VERSION` suffix (`-child.1`), so drift is visible. Upgrading a
+child = re-copy changed core files via diffs + bump the suffix.
+
+## Why this shape
+
+The factory keeps the core small and forced through one path: everything a child
+inherits is a file, everything a file is, is in CONTEXT.md, and everything non-core is
+explicitly adapted or local. That makes "what does my child agent get?" answerable by
+listing one directory.
+
+
+===== TypeScript runtime (P6 migration) (specs/09-ts-runtime-design.md) =====
+
+# Spec 09 — TypeScript runtime design (P6 migration; revised by WA-APS-001)
+
+Design for the P6 TypeScript core, borrowing from seven TS agent systems: Mastra,
+VoltAgent, Vercel AI SDK, OpenAI Agents SDK JS, Inngest AgentKit, LangGraph.js, Claude
+Agent SDK TS. Principle: **everything collapses into files + a small TS core** — nothing
+here requires their runtimes (server workflows, vector stores, platform consoles are
+explicitly out of scope).
+
+> **P6-alt precedence (WA-APS-001 Flaw 1 fix):** the DEFAULT runtime is the Python
+> stdlib runtime (spec 15, P6-alt). This TypeScript runtime is a MIGRATION built
+> only when node/tsc are verified on device, and MUST be byte-identical to P6-alt
+> on every fixture. TS is never a prerequisite for the framework to function.
+
+## Collapse map
+
+| Borrowed | Source | Lands in | Runtime needed? |
+|---|---|---|---|
+| Agent descriptor | Mastra, VoltAgent, Claude SDK | registry/agents.json | no |
+| Zod tool contract + hooks | VoltAgent, Vercel, Mastra | src/ tool registry | no |
+| stopWhen + step caps, prepareStep gate | Vercel AI SDK | src/ tool loop | no |
+| Interrupt/resume gates (gate.json) | LangGraph.js | runs/<task>/ + src/cli | no |
+| Durable steps via WAL records | Inngest AgentKit | session log + src/ | no |
+| Guardrails (tripwire) | OpenAI Agents SDK | contracts/ + src/ | no |
+| Typed handoffs + inputFilter | OpenAI Agents SDK | core/protocol.md + src | no |
+| Subagent isolation | Claude SDK, LangGraph subgraphs | taskmaster dispatch | no |
+| Hook registry + permission order | Claude SDK | src/ hooks | no |
+| Compaction at boundaries | Claude SDK Pre/PostCompact | spec 06 §context budget | no |
+| Evals (dataset/scorer/experiment) | Mastra, VoltAgent | benchmarks/ | no |
+| Trace spans | Mastra, VoltAgent | session log entries | no (console UI out of scope) |
+
+## Agent descriptor (registry/agents.json)
+
+```json
+{"id": "taskmaster", "name": "Taskmaster",
+ "instructions": "../profiles/taskmaster.md",
+ "model": "tier-2", "tools": ["read", "edit", "journal"],
+ "disallowedTools": ["delete"], "mcp": [], "maxTurns": 20, "memory": "project"}
+```
+
+- `instructions` points at a profile markdown file — never inline prompts.
+- `model` is a tier string resolved via registry/models.json (provider-agnostic,
+  Vercel-style); swap by config, not code.
+- role-factory/ instantiates: load, validate against a Zod schema, bind tools by
+  allowlist (spec 06 granularity). Claude SDK subagent fields (description, prompt,
+  tools, disallowedTools, model, maxTurns, memory) informed this shape.
+
+## Tool contract (src/)
+
+```ts
+tool({
+  id, description,
+  inputSchema: z.object({ ... }), outputSchema: z.object({ ... }).optional(),
+  execute: async (input, ctx) => result,
+})
+```
+
+- One Zod schema is both the model contract and runtime validation. Malformed input =
+  error with next_actions; never a silent pass-through.
+- `ctx` carries workspace paths, abortSignal, trace span id.
+- Tool hooks onStart/onEnd/onToolError (VoltAgent) emit observation-contract events
+  (spec 06) into the session log.
+- No catch-all tool; micro-tools for delete / rebuild-overwrite (spec 06).
+
+## Tool loop + stop conditions (Vercel AI SDK)
+
+- `stopWhen` registry: `stepCount(n)` (default cap 20), `toolCalled(name)`, custom
+  predicate over completed steps.
+- Every run result records `stoppedBy ∈ {step-cap, stop-condition, approval, error}`
+  in the session log.
+- `prepareStep`-style gate before each step: config/routing.json (composition root) may
+  swap model tier, restrict tools, or prune context.
+
+## Gates = interrupts (LangGraph semantics, file-based)
+
+- A gate (SCOPE-LOCK, APPROVAL, ESCALATION) persists `.agent/runs/<task-id>/gate.json`:
+  `{stage, payload, responseSchema, createdAt}`. The run blocks; a host/CLI watches for
+  `.agent/runs/<task-id>/resume.json`. Resume value is validated against responseSchema
+  (Zod) before the run continues. Gate files are durable (survive restart), tiny, and
+  removed only after FINAL-REPORT.
+- Stages are idempotent: on resume a stage re-runs from its top; completed steps are
+  skipped via WAL records (next section). LangGraph lesson: pre-interrupt code re-runs,
+  so gates must tolerate replay.
+- Message payloads (spec 04) are typed Zod schemas in src/domain/messages.ts, each with
+  an inputFilter policy: which parts of session history the receiving role sees
+  (OpenAI handoff semantics; `transfer_to_<role>` stays conceptualizer↔taskmaster only).
+
+## Durable steps on WAL records (Inngest semantics, file-based)
+
+- Every executed step appends to the session log: `{stepId, status, result|error, ts}`.
+- Crash/retry recovery: re-run the stage, skip steps with success records, re-run torn
+  tails. `step.waitForEvent` (human approval) maps to the gate file above — a host polls
+  instead of a durable engine suspending.
+- Split of concerns (validated by Claude SDK docs: sessions persist conversation, files
+  need file checkpointing): conversation → logs/sessions/, file state → diff-log.jsonl
+  (spec 03). Run-state WAL = session log; file-state WAL = diff log.
+
+## Guardrails (OpenAI SDK semantics)
+
+- A guardrail is a contract-file rule evaluated at a boundary; returns
+  `{tripwireTriggered, outputInfo}`. Blocking (default, before mutation) or parallel
+  (input checks alongside planning).
+- A tripped guardrail halts the run and produces an ESCALATION with options (spec 04).
+- Initial set: edit-protocol (mutation without journal entry → trip), scope (action
+  outside active SCOPE-LOCK → trip), secrets (content matching .env keys → trip).
+
+## Hook registry + permission order (Claude SDK pattern)
+
+Checked in order at the tool boundary:
+
+1. PreToolUse hooks — edit-protocol check before any mutation; may veto with reason.
+2. Deny rules — hard-blocked tools/paths.
+3. Ask rules — route to the APPROVAL gate (runs/<task>/gate.json).
+4. Permission mode — from config/routing.json.
+5. Allow rules.
+
+PostToolUse audits; Stop hook flushes run state before exit. Hooks are TS callbacks in
+a registry file (src/); shell/HTTP/MCP hook hosts are NOT ported (runtime-bound). Lesson
+from Claude SDK: hard denies live outside the callback, so they survive a buggy core.
+
+## Compaction protocol (Claude SDK Pre/PostCompact)
+
+Stage transitions are compaction points: archive the stage's session-log tail to
+`logs/sessions/`, write a summary entry, snapshot state; the next stage loads the
+summary, never the raw log. Never delete — append-only holds (constitution rule 11).
+
+## Observability + evals (Mastra / VoltAgent)
+
+- Trace envelope = the observation contract (spec 06): one span per tool/step with
+  input/output/error, appended to the session log. Optional JSON export for a future
+  console; VoltOps/Mastra Studio are server-bound and out of scope.
+- benchmarks/ gains the dataset/scorer/experiment shape: datasets = versioned task
+  files; scorers = deterministic checks; experiments = run + score + compare, recorded
+  in metrics.jsonl. Offline, no LLM judge required for the initial set.
+
+## Invariants
+
+1. No dependency on Mastra/VoltAgent/Vercel/OpenAI/Inngest/LangGraph/Anthropic runtimes.
+2. All durable state is files under runs/ (gates), logs/ (WALs), state/ (snapshots).
+3. Every borrowed mechanism degrades to "file + TS function" — if it cannot, it does not
+   enter the framework.
+
+
+===== Context routing (specs/10-context-routing.md) =====
+
+# Spec 10 — Context routing (DAG router, token-lean)
+
+Port of WorkspaceAlpha's retrieval DAG, cut to what earns its cost. Sources:
+`.context/routing.rules.json`, `prompt-graph.yaml`, `src/workspacealpha/retrieval/`
+(router.py, context_budget.py), cognitive modes. Full extraction in session logs.
+
+## Rule table (first match wins, no LLM, deterministic)
+
+Lives in `config/routing.json` (composition root). Rules evaluated in order:
+
+| # | Rule | Match condition | Route | Budget |
+|---|---|---|---|---|
+| 1 | known-skill | query invokes a skill by name | DIRECT | 0 |
+| 2 | named-anchor | query mentions a path | STAIR | ≤400 |
+| 3 | section-heading | query mentions a doc heading | STAIR | ≤400 |
+| 4 | relational | query has ≥2 entities + asks relationship | GRAPH | ≤400 |
+| — | fallback | anything else | FUZZY | ≤200 |
+
+Cut from Alpha (with reasons): PATTERN route (its `gpm_top1_score_gte` gate was silently
+assumed true at route time — broken rule), DAG planner (`max_nodes 8, parallel 4` —
+over-engineered for this scale), LLM classifier + evidence trails + bounded re-route
+portfolio (rag→graph→dag). Cut also (research pass 3): VECTOR — needs an embeddings
+runtime, offline-forbidden; Anthropic's evidence is that just-in-time retrieval (paths,
+grep, exact anchors) beats precomputed indexes for code agents. Three routes + a
+deterministic FUZZY fallback cover the real cases.
+
+## Protocol budgets
+
+- DIRECT: 0 — load the named file, nothing else.
+- STAIR: ≤400 tokens — graph ToC, then one leaf section (Alpha model: single leaf
+  prediction, not whole docs).
+- GRAPH: ≤400 tokens — relational traversal, `max_hops 3`, edges weight ≥0.5.
+- FUZZY: ≤200 tokens — deterministic fallback: substring match on basename + heading
+  tokens over manifest entries (offline substitute for semantic search, zero runtime).
+  Ships with one self-check (known query → expected file); an untested branch is
+  unfinished logic.
+
+## Node model (state/, generated)
+
+`state/graph.json` + `state/manifest.json` are generated from the CONTEXT.md-indexed
+markdown (stage-01 build step, P6 `src/cli/build-graph.ts`; until then, manual):
+section-level nodes `id="{file}::{slug(heading)}"`, fields `content_ref`, `byte_range`,
+`bytes`, `est_tokens` (bytes÷4), `sha256`. Never hand-edited (constitution rule 12);
+regenerable. Guardrail: the build warns when manifest exceeds ~1 MB — Alpha's hit
+5.9 MB; if we approach that, the node granularity is wrong, fix the source docs.
+
+## Schemas (constant, versioned)
+
+All JSON state/config carries `schema_version` — additive-only evolution: add optional
+fields, never rename or remove; unknown fields ignored; missing required fields are
+errors, never silently defaulted; breaking change = version bump + a step in
+`core/migrations/`; downgrades refused.
+
+```json
+routing.json:
+{"schema_version":1,
+ "routes":[{"when":"skill","route":"DIRECT","tokens":0},
+           {"when":"path|heading","route":"STAIR","tokens":400},
+           {"when":"relational","route":"GRAPH","tokens":400},
+           {"when":"fallback","route":"FUZZY","tokens":200}],
+ "default":"FUZZY","ceiling_tokens":25000}
+
+state/graph.json:
+{"schema_version":1,"sections":[{"id","file","heading","bundle",
+ "edges":[{"to","type"}]}]}
+
+state/manifest.json:
+{"schema_version":1,"bundles":[{"id","path","bytes","tokens","ceiling"}],
+ "generated_at"}
+```
+
+## Token budget enforcement (fixing Alpha's gap)
+
+Alpha only enforced budgets as an offline CI gate — queries could still balloon.
+Ours enforces at load time (P6 `src/services/ContextRouter`): every assembled context
+bundle is summed (bytes÷4) and checked against the active ceiling before it is handed
+to the agent; over-budget = the bundle is truncated at slice boundaries and the
+overflow is reported with next_actions (observation contract). Per-tool-result cap:
+truncate the tail, keep head + last lines, emit a truncation notice — never silently
+drop. Default ceiling: 25,000 tokens; per-role override allowed in config/routing.json.
+Manual equivalent until P6: stage 01 states the files loaded and their sizes.
+
+## Cascade middle tier (added by WA-APS-001 Addition 1)
+
+The 2-tier table above gains a deterministic middle tier — a keyword-weighted
+scoring function in `tools/router.py` (NOT an LLM): tier 1 rules (confidence 1.0)
+→ tier 2 classifier (confidence = weighted score) → tier 3 FUZZY only when
+confidence < 0.6, logging a `router_ambiguous` ledger event with the query and the
+chosen fallback. Every route emits a typed `RouteDecision` (invariant 3).
+
+Gate: 50 fixtures in `tests/fixtures/routing/` — rules ≥60%, classifier ≥30% of
+the remainder, FUZZY <10%. Executed at P4′/CI (authored-then-run per
+verification.md).
+
+## Where it sits (OOP)
+
+`config/` owns the rule table and modes (composition root). `behaviors/stages/01`
+asks the router for a context bundle; the router reads `state/` (generated) and the
+tree; `src/services/ContextRouter` is the only code that assembles context — behaviors
+never load files ad hoc (dependency inversion, spec 01 invariant 5).
+
+
+===== Documentation system (specs/11-documentation-system.md) =====
+
+# Spec 11 — Documentation system (sidecars, lean code, wiki)
+
+Three related rules: code stays lean, context lives in sidecars, humans get a wiki.
+
+## Lean code + sidecar docs
+
+- Code files carry minimal comments: one-line "why" where the code cannot show it,
+  plus traps. No narrative comments, no history, no TODO essays. Target: code reads
+  in one pass.
+- Every `src/**/*.ts` file gets a sidecar `src/**/<name>.md` (same name, .md
+  extension) once it exceeds ~40 lines or makes a non-obvious decision. Sidecar holds:
+  purpose, design rationale (which spec/decision it implements), invariants it
+  enforces, edge cases, pointers to related sidecars. ≤200 lines like everything else.
+- The sidecar is the authority for "why"; the code is the authority for "what". When
+  they disagree, both are wrong — fix the code and the sidecar in the same change.
+- Edit protocol tie-in (spec 02): a code change and its sidecar update land in the
+  same change set; a code-only diff that changes behavior is incomplete.
+- Enforcement (required — no public precedent exists for same-name sidecars, and
+  unenforced conventions decay): a check requires a sidecar for every `src/**/*.ts`
+  over ~40 lines, and the diff log must show the sidecar entry in the same change set
+  as the code.
+- CONTEXT.md indexes sidecars like any file ("not listed = not authority" applies).
+- Markdown contract files (core/, contracts/, behaviors/) do NOT get sidecars — they
+  ARE documentation; spec references serve as their cross-links.
+
+## Why sidecars (rationale)
+
+Comments rot and bloat reads; separate docs drift. An adjacent same-name sidecar keeps
+the 1:1 mapping visible in listings and diffs, leaves code token-lean (the agent loads
+code without commentary weight, and loads the sidecar only when it needs the why),
+and gives the wiki a clean source. Borrowed from the user requirement and Apex's
+documentation discipline (CONTEXT.md §2 index + split parts), simplified to a
+same-directory convention.
+
+## Human-facing wiki (workspace root `wiki/`)
+
+- `wiki/` = generated HTML from the framework's markdown (specs/, core/, contracts/,
+  behaviors/, profiles/, PLAN.md). Human-facing: project owners read this, not the
+  tree.
+- One generator only (Alpha had two — cut): **`tools/build_wiki.py`, stdlib-only,
+  lands at P5′** (WA-APS-001 Flaw 2 fix — the wiki gate no longer waits for P6);
+  the TypeScript `src/cli/build-wiki.ts` (P6) is a performance rewrite of the same
+  contract, not a new capability. Manifest-driven, no auto-discovery: the docs
+  manifest lists `{layer, id, title, src, page, summary?}` — manifest order is nav
+  order. Output: `wiki/index.html` (nav grouped by layer, client-side search over
+  `wiki/search.json`, matched pages fetched on demand) + one page per source doc,
+  breadcrumbs, build-time link check (broken internal link = build failure). Single
+  self-contained CSS block, no external assets, no JS framework. Staleness guard:
+  sha per source doc; only changed pages rebuild. Never an 18 MB single file.
+- Regenerable and never hand-edited (constitution rule 12). Tracked in git (P6) so
+  humans get docs without the toolchain; a stale wiki is a build artifact problem,
+  not a docs problem — regenerate, never patch HTML by hand.
+- Wiki nav follows the layer model (spec 01): Plan → Specs → Core → Contracts →
+  Behaviors → Factories → Operations (logs/benchmarks).
+- Size guardrail: if `wiki/` exceeds ~20 MB (Alpha's single-file wiki), switch to
+  paginated output; the generator must keep pages independent.
+- Agent-facing twin: the same manifest emits `wiki/llms.txt` (curated, context-sized
+  index: H1 title, blockquote summary, H2 sections of `[name](path): notes`) and
+  `wiki/llms-full.txt` (all pages concatenated), per the llmstxt.org convention —
+  the agent-side entry point that complements the human HTML.
+
+## What is NOT here
+
+- No JSON/YAML mirror docs (Alpha's prompt-graph.json + .yaml sync tooling — cut; the
+  JSON is generated, the markdown is the source).
+- No 18 MB single-file wiki, no multi-page generator with search-index assets (Alpha
+  had both — one lean generator).
+- No doc-lint tooling beyond the existing checks (200-line gate, CONTEXT.md
+  completeness, link check in build-wiki).
+
+
+===== Apex merge design (specs/12-apex-merge.md) =====
+
+# Spec 12 — Apex merge design (framework = default state)
+
+This framework is the **default, project-agnostic state**. Projects — Apex included —
+instantiate it and override specifics. ApexAgentManagementChat's AGENT_RULES.md,
+STANDARDS.md, phase packages etc. pertain to that project; they are a project layer on
+top of the framework, never framework content. Merge = instantiation + adaptation, in
+line with spec 08 inheritance rules.
+
+## Relationship to spec 08 (child workspaces)
+
+Apex is a child workspace with history. The stamp-out flow applies with an extra
+"adopt" step: existing project docs are mapped onto the framework's layer model, and
+project-specific rules move into marked override sections instead of being rewritten.
+
+## Compatibility requirements on the framework (why merge is cheap)
+
+The framework already mirrors Apex's conventions; these are now requirements, not
+accidents:
+
+| Apex convention | Framework counterpart | Status |
+|---|---|---|
+| Ordered session reading protocol (AGENT_RULES §1) | constitution reading protocol (spec 05) | same shape |
+| Hard prohibitions = build failures | constitution hard rules + stop triggers | same shape |
+| 200-line cap, named split parts | constitution rule 9 | identical |
+| CONTEXT.md §2 index, "not listed = not authority" | CONTEXT.md (root), constitution rule 10 | format-compatible: §A always-loaded, §B on-demand, §logs, §state |
+| HANDOFF.md tables (committed/remaining/unresolved) | HANDOFF.md format (spec 07-adjacent, Apex format) | identical |
+| logs/ append-only (sessions, ci-runs, INCIDENTS, builds) | logs/ layout (spec 07) | identical formats |
+| Edits as diffs/appends; rebuildable state | edit protocol + diff-log (specs 02–03) | framework-native; Apex adopts |
+
+## Layering (precedence, high → low; nearest wins)
+
+1. `managed` — org policy (`.agent/managed.json`); locks security keys; nothing below
+   overrides it.
+2. `session` — settings for one session/run.
+3. `local` — `.agent/local/` (gitignored, never committed): per-machine overrides.
+4. `project` — committed project layer: AGENT_RULES.md, CONTEXT.md rows, STANDARDS.md,
+   `.agent/config/` local sections, logs/.
+5. `user` — personal defaults across projects.
+6. `core` — framework defaults; immutable for projects; changed only by a framework
+   version bump.
+
+Override marking: a JSON object carries `"override": true, "from": "<layer>"` and
+replaces the core value whole (no line-level merge). A markdown section begins with
+`> @override <reason>` and replaces the core section whole.
+
+## Template-version tracking (offline, no git)
+
+`.agent/FRAMEWORK.json` — cruft's `.cruft.json` model with a content hash instead of
+a git commit:
+
+```json
+{"framework":"file-agent-framework","schema_version":1,
+ "template":{"id":"file-agent-framework","version":"1.0.0",
+             "snapshot":"sha256:<hex of template tree>"},
+ "applied":"1.0.0",
+ "skip":["logs/",".agent/local/"],
+ "overrides":{"AGENT_RULES.md":"sha256:..."}}
+```
+
+Update procedure: `check` — recompute the template-tree hash, compare to `snapshot`;
+`diff` — unpack the new snapshot to a temp dir, diff tracked files only (skip list +
+local/ excluded; overridden files are flagged, never auto-merged); `update` — apply
+as diffs via the edit protocol, then atomically rewrite FRAMEWORK.json. Transport is
+a directory or tar via file tools — no network, no git.
+
+## Merge procedure (Apex instantiation)
+
+1. Stamp `.agent/` into the Apex repo root (spec 08 template). `VERSION` gets
+   `-apex.1` suffix; write `.agent/FRAMEWORK.json` (version + snapshot hash); record
+   the stamp in base logs/journal + CONTEXT.md children.
+2. Map, don't move: AGENT_RULES.md stays Apex's project contract, referenced from
+   `.agent/core/constitution.md` in a marked **Local rules (Apex)** section — Java/
+   Maven prohibitions live there, not in core. Core never gains project specifics.
+3. CONTEXT.md: merge the two indexes — framework §A/B tables + Apex's file index into
+   one §2-style table set. Delete duplicate status docs (keep one).
+4. logs/: Apex's existing logs/ layout already matches (spec 07 formats); add
+   diff-log.jsonl + journal.md; nothing is rewritten (append-only).
+5. Edit protocol activates for Apex files: all subsequent Apex edits go through
+   diffs/appends + journal entries (Apex rules already demand this discipline).
+6. Router config (spec 10): rule table stays default; the graph source points at
+   Apex's CONTEXT.md-indexed docs (phase packages, specs, ADRs) — project config in
+   `.agent/config/` Local section, not core.
+7. Roles: default 2; Apex adds specialist profiles (coder, reviewer) via TEMPLATE
+   when its benchmarks justify them.
+8. Wiki: generate `wiki/` from Apex docs (build-wiki step) — humans get the HTML view
+   of CONTEXT.md-indexed files.
+9. Verify with the child checks (spec 08): ≤200 lines everywhere, CONTEXT.md complete,
+   constitution loads, diff-log exists, gate files empty.
+
+## Extension points and portability (added by WA-COMMERCIAL-001)
+
+The Apex instantiation implements the framework's extension points EP-1…EP-8
+(`docs/extension-points.md`, spec 14) — it never modifies core and never forks.
+Merge-specific rules: paid files live under `.agent/.enterprise/` (excluded from
+open-source scans, never deleted); paid ledger events are namespaced (`apex.*`,
+`gemui.*`) and preserved-then-ignored by open source; `wa export --format=open-
+source` produces a workspace the open-source bootstrap reads with zero loss, and
+the upgrade/downgrade fixtures (WA-COMMERCIAL §5.3) are release gates on BOTH
+sides. `docs/compatibility.md` (P5′) records the framework↔Apex version matrix
+and the 90-day MAJOR migration policy.
+
+## What must NOT happen
+
+- No framework code or contract absorbing Apex specifics (Tier-0 dependency rules,
+  Maven commands, Java prohibitions) — those are override-layer content.
+- No second copy of overlapping contracts: reading protocol, 200-line rule, index
+  rule exist once (core/constitution), Apex docs cross-reference instead of restating.
+- No history rewrite: Apex logs and docs are append-only; adoption is forward-only.
+
+## Versioning
+
+Base `.agent/VERSION` bumps semver-ish; Apex's suffix records the base version. A
+framework upgrade re-stamps changed core files via diffs (spec 08 upgrade path);
+override sections are never touched by upgrades.
+
+
+===== Tiered memory and event ledger (specs/13-memory-ledger.md) =====
+
+# Spec 13 — Tiered memory and event-sourced ledger (P3-mem)
+
+Implements WA-APS-001 Addition 3 (tiered memory) and Addition 4 (event ledger with
+rebuild). Fixes Flaw 1's "no hot tier" problem. Directories: `.agent/memory/`,
+`.agent/ledger/`.
+
+## memory/ — three tiers (hot → cold)
+
+| Tier | Path | Content | Injection | Budget |
+|---|---|---|---|---|
+| working | `memory/working/` | current session: last 5 turns, active task, active constraints | every turn, at session start | < 500 tokens at start |
+| episodic | `memory/episodic/` | session summaries indexed by `run-id`, SHA-chained | on demand — when the router asks "what did we do last session on X?" | per-query ceiling (spec 10) |
+| semantic | `memory/semantic/` | distilled lessons, typed, YAML front matter | only when the router selects a lesson applying to the current task | per-lesson |
+
+- Format (portability rule, WA-COMMERCIAL §4): markdown + YAML front matter,
+  human-readable. No binary, no proprietary fields.
+- Episodic chain: each summary names the previous `run-id` + `prev_sha`; the chain
+  head is in `memory/episodic/index.json` (`schema_version` 1). A broken chain is a
+  corruption stop (constitution rule 3), never a silent skip.
+- Semantic lesson schema (front matter): `id`, `created`, `source` (session/run-id),
+  `applies_to` (path or task-type globs), `lesson` (one line). Stage 04 writes
+  lessons here AND to `logs/journal.md` (journal = human log; semantic = machine-
+  queryable). P3-mem seeds ≥5 lessons from the P1–P5 build record.
+- Working memory is regenerable from the ledger (rebuild, below) — it is `state/`
+  semantics, not sacred log.
+
+## ledger/events.jsonl — append-only event stream
+
+One JSON object per line, UTF-8. Never rewritten (constitution rule 11). Event
+types: `session_start`, `user_input`, `route_decision`, `thinking`, `text`,
+`tool_call`, `tool_result`, `error`, `spec_gap`, `turn_end`, `session_end`.
+
+```json
+{"schema_version":1,"id":"<uuid>","run_id":"<run>","turn":3,"seq":12,
+ "ts":"2026-11-27T12:00:00Z","type":"tool_call","payload":{...}}
+```
+
+- `seq` is monotonic per ledger file; `id` uuid4; `run_id` groups a session.
+- `route_decision` payload is the typed `RouteDecision` (spec 10) — invariant 3.
+- `tool_result` payload carries real exit code + output reference — invariant 2.
+- `spec_gap` payload: `spec_file`, `section`, `ambiguity`, `options[]` — and the
+  agent STOPS (invariant 6). Protocol: `behaviors/workflows/handling-a-spec-gap.md`.
+- Namespaced extension rule (WA-COMMERCIAL §2.2): paid events use `apex.*` /
+  `gemui.*` type prefixes; open source preserves and ignores them. New open-source
+  event types are MINOR bumps; breaking payload changes are MAJOR.
+- Relationship to `logs/diff-log.jsonl`: the diff log journals FILE mutations
+  (specs/03); the ledger journals SESSION state. Both append-only, both
+  schema-versioned. A file mutation appears in both (diff-log entry + the
+  `tool_result`/`turn_end` that carried it).
+
+## Rebuild
+
+`tools/rebuild.py --from-events` (P6-alt, spec 15): folds `events.jsonl` left-to-
+right into session state — transcript, route decisions, token counts, working
+memory, file-state pointer (delegating per-file reconstruction to the diff log).
+Gate: byte-identical state on 5 fixtures; deleting `memory/working/` + rebuilding
+from the ledger restores it. Hash mismatch or gap = corruption stop (specs/03 rule).
+
+## Schemas (constant, additive-only)
+
+- `memory/episodic/index.json`: `{"schema_version":1,"head":"<run-id>","entries":[{"run_id","ts","sha","prev_sha","summary_ref"}]}`
+- every event line carries `schema_version` (spec 01 invariant 6).
+
+## Gates (authored P3-mem, executed P6-alt/CI)
+
+1. `memory/working/` exists, < 500 tokens at session start.
+2. `memory/episodic/index.json` chain verifies over ≥1 seeded run.
+3. `memory/semantic/` has ≥5 lessons with valid front matter.
+4. `events.jsonl` schema validation passes on every fixture (CI `test` job).
+5. `rebuild.py` byte-identical ×5 (P6-alt gate; command + exit recorded then).
+
+
+===== Extension points and boundary (specs/14-extension-points.md) =====
+
+# Spec 14 — Extension points and the open/paid boundary (P1′)
+
+Implements `COMMERCIAL-ARCHITECTURE.md` §2 (extension contract) and §4 (data
+portability). Canonical doc: `docs/extension-points.md` (ships at P1′; this spec is
+the build-side contract). Every extension point ships FIVE artifacts: interface
+definition (Python ABC for the stdlib runtime), wire-format JSON schema, reference
+implementation (open source), stub (`NotImplementedError`) for paid-only points,
+conformance test.
+
+## EP table
+
+| EP | Interface | Purpose | Open-source reference impl | Paid impl |
+|---|---|---|---|---|
+| EP-1 | `ModelProvider` | LLM dispatch | none — deterministic paths run without an LLM | Gemini, OpenRouter, NVIDIA, OpenAI-compatible (GemUi) |
+| EP-2 | `StoreBackend` | persistence: sessions, memory, ledger | JSONL files (`logs/`, `ledger/`) | Postgres + SQLite w/ audit chain (Apex) |
+| EP-3 | `AuthBackend` | identity + authorization | none — single-user, local | JWT + multi-tenant (Apex) |
+| EP-4 | `AuditSink` | receives ledger events for downstream audit | JSONL file (`ledger/` passthrough) | HMAC HashChain (Apex) |
+| EP-5 | `WikiRenderer` | produces the HTML wiki | stdlib template (`tools/build_wiki.py`) | Java/TS template engine |
+| EP-6 | `BridgeTransport` | cross-runtime communication | none — single-runtime | HTTP/JSON (TS bridge) |
+| EP-7 | `Router` | selects the next action | cascade: rules → classifier → FUZZY (spec 10) | Java deterministic router + council |
+| EP-8 | `Executor` | runs tool calls | Python subprocess with allowlist | Java sandbox |
+
+## Rules (the boundary, enforced by CI)
+
+Paid may NOT: modify open-source core files (a needed core change = new extension
+point = framework MAJOR bump); fork (paid is a set of plugins implementing EPs);
+require network access from open source; require a specific model provider; put
+paid logic in the open ledger schema (namespaced `apex.*`/`gemui.*` events only —
+open source preserves and ignores).
+
+Open source may NOT: ship paid features behind license flags (a feature needing a
+license check lives in the paid repo, full stop); degrade without the paid version;
+depend on non-stdlib/non-MIT libraries.
+
+Data portability invariants (release gates, WA-COMMERCIAL §4):
+
+- Session records: JSONL, one object per line, no proprietary fields
+  (`schema_version` + namespaced extensions allowed).
+- Ledger + diff log: JSONL append-only, no binary encoding.
+- Memory: markdown + YAML front matter. Wiki: static HTML, viewable without JS.
+- `.agent/.enterprise/` (paid): open source EXCLUDES it from scans, never deletes it.
+- `wa export --format=open-source` (paid side) produces a workspace the open-source
+  bootstrap reads with zero loss; the upgrade/downgrade fixtures (§5.3 of
+  WA-COMMERCIAL) block release on failure.
+
+## Version contract
+
+Semver: MAJOR breaks session record / ledger schema / RouteDecision / any EP
+interface; MINOR adds EPs, backwards-compatible fields, profiles, rules; PATCH
+otherwise. `docs/compatibility.md` (ships P5′) declares framework↔Apex↔GemUi
+compatibility per release; 90-day paid migration policy on MAJOR bumps; upgrade and
+downgrade fixtures run on every release on both sides.
+
+## Session record format (the first shared contract)
+
+`events.jsonl` + per-run metadata — schema defined in spec 13; the Python writer
+(open source) and any Java/TS reader (paid) MUST round-trip it byte-identically.
+Conformance test: write with the reference impl, read with a second parser,
+compare. EP-2/EP-4 conformance rides on this.
+
+## Gates (authored P1′, executed CI)
+
+1. `extension-points-conformance`: every EP has interface + schema + ref-impl-or-
+   stub + conformance test; the job fails on any missing artifact.
+2. `no-paid-leakage`: `grep -rn "enterprise|license|apex|gemui" .agent/ tools/`
+   returns documentation references only — no code branches. Doc mentions in
+   specs/docs are allowed; `if licensed:`-style code is not.
+3. Both jobs live in `.github/workflows/ci.yml` (P1′) and block merge.
+
+
+===== Python stdlib runtime (specs/15-runtime-stdlib.md) =====
+
+# Spec 15 — Python stdlib runtime (P6-alt) and loop detection
+
+Fixes WA-APS-001 Flaw 1 (P6 shell dependency) and Flaw 2 (wiki gate on P6), adds
+Addition 1 (cascade router) and Addition 2 (loop detection). Everything here is
+Python 3.11+ **stdlib only** — zero pip, zero network — and runs under the current
+harness. The TypeScript runtime (spec 09) becomes a byte-identical migration, not a
+prerequisite. Same JSON schemas as specs 10/13; same output on fixtures.
+
+## Components
+
+| File | Role | Source addition |
+|---|---|---|
+| `bootstrap.py` | drop-in entry: install-check, seed validation (CONTEXT.md ↔ tree), wiki build, readiness print | Flaw 1 |
+| `tools/router.py` | cascade router: rules (conf 1.0) → keyword classifier (weighted score) → FUZZY (< 0.6); emits typed `RouteDecision`; logs `router_ambiguous` | Addition 1 |
+| `tools/hydrator.py` | deterministic context assembly: prefix + files + sidecars + working memory + episodic-if-requested; 0 tokens | Addition 1 |
+| `tools/rebuild.py` | ledger → state rebuild (spec 13) + diff-log replay (specs/03) | Addition 4 |
+| `tools/loop_detector.py` | 4 signals, every turn (below) | Addition 2 |
+| `tools/build_wiki.py` | manifest-driven static HTML wiki + llms.txt (spec 11); stdlib template | Flaw 2 |
+| `tools/sidecars.py` | sidecar sync + `--check` (spec 11) | invariant 8 |
+| `tools/verify.py` | full acceptance script (PLAN-2 §6 items 1–15) | Flaw 5 |
+
+## Cascade router (refines spec 10)
+
+Tier 1 rules — exact match on known-skill / named-anchor / section-heading /
+relational; confidence 1.0. Tier 2 classifier — a keyword-weighted scoring function
+in `router.py` (NOT an LLM; deterministic); confidence = weighted score. Tier 3
+FUZZY — only when confidence < 0.6 (default); last-resort rule + `router_ambiguous`
+ledger event carrying the query and chosen fallback. The LLM never routes
+(invariant 3; research: deterministic + cheap classifier covers ~95%).
+
+## Loop detector (runs every turn; integrator owns the response)
+
+| Signal | Trigger | Result |
+|---|---|---|
+| state stagnation | same tree sha + same status for N ≥ 3 turns | warning |
+| failure persistence | same failure signature N ≥ 2 turns | warning |
+| action repetition | same tool + same args × 3 in a 6-turn window | warning |
+| intent-action gap | strong metacognitive phrase ("wait", "let me try differently", "this is getting complex", "I think I see the issue", "let me simplify") followed by the same action; weak fillers ("hmm", "but", "however") don't count | warning; 2 in a row → halt |
+
+`warning` → integrator logs to the ledger. `halt` → session stops, human notified
+(invariant 7). Detector state lives in the session log; it is deterministic and
+testable.
+
+## Hard invariants implemented here (PLAN-2 §4)
+
+- verifier enforces no-suppression (invariant 1): greps for `# noqa`,
+  `# type: ignore`, skipped checks, threshold lowering — any hit fails.
+- executor allowlist (EP-8 reference impl): explicit tool allowlist, no shell
+  escape, real exit codes (invariant 2).
+- hydrator rejects requests without a typed `RouteDecision` (invariant 3).
+
+## Fixtures and gates (authored P5′/P6-alt, executed when shell/CI available)
+
+1. Routing: 50 queries in `tests/fixtures/routing/` — rules ≥60%, classifier ≥30%
+   of remainder, FUZZY <10%; every FUZZY logged.
+2. Loop: 10 fixture sessions in `tests/fixtures/loops/` — 8 loops detected, 2
+   legitimate iterations pass; precision ≥ 0.8.
+3. Rebuild: 5 fixtures — byte-identical state from `events.jsonl`; delete
+   `memory/working/` → rebuild restores it.
+4. Bootstrap: clean-dir copy → `python .agent/bootstrap.py` exits 0, seed valid.
+5. Wiki: `build_wiki.py --check` exits 0, byte-identical output ×2.
+6. Examples: 3 worked examples in `examples/` run end-to-end via bootstrap.
+7. Upgrade/downgrade fixtures (WA-COMMERCIAL §5.3): both directions lossless.
+
+## Deferred-until-shell note
+
+All commands above are authored in P5′/P6-alt with their gates written as
+executable checks; per `.agent/contracts/verification.md`, until a shell/CI run
+happens each gate is recorded as AUTHORED-NOT-RUN — never claimed passing
+(constitution rule 5).
+
+
+===== DIAGNOSTIC-P0 (docs/DIAGNOSTIC-P0.md) =====
+
+# DIAGNOSTIC-P0 — state check before the WA-APS-001 / WA-COMMERCIAL-001 ingestion
+
+Date: 2026-11-27. Method: file tools + GitHub Git Data API (no shell in session).
+Authority: `AGENTICPLATFORMSETUP-UPGRADE.md` (WA-APS-001) §4 Phase 0,
+`COMMERCIAL-ARCHITECTURE.md` (WA-COMMERCIAL-001).
+
+## 1. What exists (verified)
+
+- P1–P5 built and pushed: commit `07ffd5b9` on `main` (repair commit on top of
+  `7223c9df`, which landed the P1–P5 build). 80 files: PLAN.md, 12 specs,
+  instructions/BUILD-STEPS.md, root contract files (AGENTS/CONTEXT/HANDOFF/README),
+  and the full `.agent/` tree (core, registry, profiles, contracts, behaviors,
+  factories + 18 templates, skills/index, benchmarks, config, logs incl. the
+  8-entry diff-log journal, state, runs).
+- Verified file-for-file after the repair: recursive listing sizes match the
+  workspace; 11 raw-content fetches correct (root AGENTS/CONTEXT/HANDOFF,
+  .agent/VERSION, core/constitution, diff-log.jsonl, profiles/conceptualizer,
+  contracts/edit-protocol, .agent/README, templates registry, INCIDENTS).
+
+## 2. What happened between builds (record, not blame)
+
+1. The first push (`7223c9df`) rotated blob↔path assignments during hand-assembled
+   tree JSON: root files and ~20 framework files held neighboring files' content.
+   Caught by an external review of the repo; repaired in `07ffd5b9` by re-binding
+   every path to its verified blob (sizes unique per file) and re-posting PLAN.md
+   and root README.md from the workspace.
+2. A workspace **rewind** at 2026-11-27T01:08:47Z deleted the local `.agent/` tree,
+   root contract files, and the SDD ledger (`.superpowers/sdd/BUILD-STEPS/`).
+   Recovered from file-history: CONTEXT.md (4057 B, sha-verified), HANDOFF.md
+   (3144 B). The ledger is gone for good; the execution record is now
+   `logs/sessions/2026-11-26-p1-p5-build.md` + git history (`7223c9df`, `07ffd5b9`).
+3. Remaining local gaps after recovery: `.agent/` subtree and root AGENTS.md are
+   local-missing but correct on the remote; the remote is canonical until the next
+   sync.
+
+## 3. Discrepancies vs WA-APS-001 §3.2 (target tree)
+
+| Upgrade-doc item | State | Action |
+|---|---|---|
+| `tools/` (stdlib runtime) | missing | P6-alt (spec 15) |
+| `bootstrap.py` | missing | P6-alt |
+| `memory/` (working/episodic/semantic) | missing | P3-mem (spec 13) |
+| `ledger/events.jsonl` | missing (only `logs/diff-log.jsonl` exists) | P3-mem (spec 13) |
+| `prompts/` (graph, envelope, prefixes, constraints) | missing | P2′ (spec 13/15 scope note) |
+| `context/` (graph, manifest, shards) | `state/` holds the role | mapped: `state/` ≡ `context/` (ADR-0002) |
+| 3rd role (integrator) | missing — 2-role god-role (Flaw 4) | P2′ (spec 04 rev) |
+| Cascade router classifier tier | missing — rules+FUZZY only (2-tier) | P4′ (spec 10 rev) |
+| Loop detector | missing | P6-alt (spec 15) |
+| `build_wiki.py` at P5 | missing — wiki gate unmet | P5′ (spec 11 rev) |
+| spec-gap protocol | missing | P2′ (constitution + workflow) |
+| CI (`.github/workflows/`) | missing (Flaw 5) | P1′ |
+| `docs/adr/` | missing (Flaw 5) | P1′ |
+| `docs/extension-points.md` | missing | P1′ (WA-COMMERCIAL §8.1) |
+| `docs/compatibility.md` | missing | P5′ (WA-COMMERCIAL §8.1) |
+| LICENSE / CHANGELOG / CONTRIBUTING / .gitignore / tests/ / examples/ | missing | P1′ / P6-alt |
+| GemUi out-of-scope statement | missing (Flaw 6) | PLAN-2 §7 |
+| Empty-skill rationale (Flaw 7) | partial — skills/index only | PLAN-2 §7 |
+| `profiles/*.yaml` + `*.md` pairs | missing (gate: 3+3) | P2′ |
+| Root `AGENTS.md` as router | correct after repair (860 B pointer) | none |
+
+## 4. Drifts found and fixed during this diagnostic
+
+1. `instructions/BUILD-STEPS.md` said `.agent/FRAMEWORK.json`; the built tree has
+   `.agent/config/FRAMEWORK.json` — v2 build steps standardize on the built location.
+2. Lost SDD ledger → HANDOFF.md execution-record pointer now names the session
+   summary + commits instead.
+
+## 5. Verdict
+
+Phase 0 complete. The framework is P1–P5-complete and correct on `main`
+(`07ffd5b9`), but has no runtime, no CI, no memory/ledger tiers, no extension-point
+docs, and a 2-role god-role — exactly the seven flaws of WA-APS-001 §1. Proceed to
+the revised phase order (PLAN-2.md §3): P1′ → P3-mem → P2′ → P4′ → P5′ → P6-alt →
+P6 → P7. Gates are authored in this pass and execute when shell/CI is available
+(no shell in this session — recorded per verification.md).
+
+
+===== Extension points (docs/extension-points.md) =====
+
+# Extension points — the open/paid seam
+
+Canonical reference for EP-1…EP-8 (build-side contract: `specs/14-extension-points.md`).
+Every extension point ships five artifacts: interface definition (Python ABC in the
+stdlib runtime), wire-format JSON schema, reference implementation (open source),
+stub (`NotImplementedError`) where the point is paid-only, and a conformance test.
+Paid implementations (Apex/GemUi) must pass the open-source conformance tests.
+
+| EP | Interface | Purpose | Open-source reference | Paid implementation |
+|---|---|---|---|---|
+| EP-1 | `ModelProvider` | LLM dispatch | none (deterministic paths run without an LLM) | Gemini / OpenRouter / NVIDIA / OpenAI-compatible (GemUi) |
+| EP-2 | `StoreBackend` | sessions, memory, ledger persistence | JSONL files (`logs/`, `ledger/`) | Postgres + SQLite w/ audit chain (Apex) |
+| EP-3 | `AuthBackend` | identity + authorization | none (single-user, local) | JWT + multi-tenant (Apex) |
+| EP-4 | `AuditSink` | downstream audit of ledger events | JSONL passthrough | HMAC HashChain (Apex) |
+| EP-5 | `WikiRenderer` | HTML wiki production | `tools/build_wiki.py` (stdlib template) | Java/TS template engine |
+| EP-6 | `BridgeTransport` | cross-runtime transport | none (single-runtime) | HTTP/JSON (TS bridge) |
+| EP-7 | `Router` | next-action selection | cascade: rules → classifier → FUZZY (`tools/router.py`) | Java deterministic router + council |
+| EP-8 | `Executor` | tool-call execution | Python subprocess w/ allowlist | Java sandbox |
+
+## Boundary rules
+
+- Paid may not modify open-source core, fork, require network from open source,
+  require a model provider, or write paid data into the open ledger schema — paid
+  events are namespaced (`apex.*`, `gemui.*`) and open source preserves-then-ignores
+  them. A core change needed by paid = a NEW extension point = framework MAJOR bump.
+- Open source may not ship license flags, degrade without paid, or depend on
+  non-stdlib libraries.
+- Consumer surface for GemUi: the wiki (EP-5 output), `llms.txt`, and the
+  session/ledger records (EP-2 schema). UI work lives in the GemUi repo.
+
+## Data portability (release gates)
+
+Sessions JSONL; ledger + diff log JSONL append-only; memory markdown+YAML; wiki
+static HTML (viewable without JS). `wa export --format=open-source` (paid side)
+is lossless — the upgrade/downgrade fixtures (`specs/15-runtime-stdlib.md` §gates,
+`COMMERCIAL-ARCHITECTURE.md` §5.3) block release on both sides if they fail.
+
+## Versioning
+
+Semver per `PLAN-2.md` §5. Compatibility matrix: `docs/compatibility.md` (ships
+P5′). Breaking an EP interface or a wire schema = MAJOR; paid has a 90-day
+migration window on MAJOR.
+
+
+===== ADR index (docs/adr/README.md) =====
+
+# ADR index
+
+Architecture decision records. Every spec change after P3 requires a linked ADR
+in the same change (ADR-0001). Numbered, immutable once accepted — a superseding
+ADR references its predecessor.
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](0001-record-architecture-decisions.md) | Record architecture decisions (+ ADR-0002 directory naming mapping) | accepted |
+

@@ -1,0 +1,180 @@
+<!doctype html><meta charset=utf-8><title>PLAN — Base Agent Factory</title><style>body{font-family:system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;line-height:1.55}
+nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit}
+.search{width:100%;padding:.5rem;margin:1rem 0;font-size:1rem}
+.layer{margin-top:1.5rem;font-weight:700}code{background:#f4f4f4;padding:.1rem .3rem}
+</style><p><a href=index.html>← wiki</a> / Plan</p><h1>PLAN — Base Agent Factory (`.agent/`)</h1>
+<p>Status: P1–P5 built (main @ 07ffd5b9); superseded by [PLAN-2.md](PLAN-2.md) for tree/phases/acceptance/language — WA-APS-001 + WA-COMMERCIAL-001 ingested (2026-11-27).</p>
+<h2>1. Goal</h2>
+<p>Build a `.agent/` folder in this workspace (`/storage/emulated/0/AGENT`) that contains</p>
+<p>everything needed to run an agentic workspace, and acts as the **base agent factory**:</p>
+<p>the source of truth from which child agent workspaces are generated.</p>
+<h2>2. What we reviewed</h2>
+<li>**WorkspaceAlpha** `.agent/` (primary base): constitution (10 hard rules), agent.md</li>
+<p>  runtime contract (AndroidHarness-aware), conceptualizer/taskmaster role split with</p>
+<p>  typed message protocol, 4-stage loop (navigate → plan → execute → verify), 22 profile</p>
+<p>  files, 18 Python tools, rules/, workflows/, registry JSONs, skills library.</p>
+<li>**Consolidation-** `.agent/`: the ancestor seed (v0.1.0). Confirms which parts of Alpha</li>
+<p>  are additions (logs/, rules/, stages/, workflows/, secrets/, constitution.md) and which</p>
+<p>  are stubs in both (harness/, lifecycle/, cost/, plugins/).</p>
+<li>**ApexAgentManagementChat**: governance patterns — always-loaded rule contract with</li>
+<p>  hard prohibitions treated as build failures, 200-line file cap with named split parts,</p>
+<p>  CONTEXT.md as authoritative file index (&quot;not listed = not authority&quot;), append-only</p>
+<p>  logs (ci-runs.md, INCIDENTS.md, sessions/), HANDOFF.md state transfer, verification</p>
+<p>  protocol (exact exit codes, never claim pass from memory).</p>
+<h2>3. What external research says (evidence)</h2>
+<li>**Edit protocols**: Aider benchmarks — unified diff cut lazy edits 3x vs search/replace</li>
+<p>  on one model family, but search/replace wins on larger models; flexible hunk application</p>
+<p>  reduces edit errors 9x. OpenHands moved to `str_replace_editor` (unique-anchor</p>
+<p>  replace + `undo_edit`). SWE-agent: range-edit + lint guardrail + immediate feedback =</p>
+<p>  18.0% vs 10.3% (no edit tool) on SWE-bench Lite. Whole-file rewrite is only cheap for</p>
+<p>  small files (&lt;~300 tokens) and risks truncation corruption.</p>
+<li>**Workspace conventions**: AGENTS.md is the cross-tool standard (no required fields,</li>
+<p>  nearest-file-wins); Claude Code adds `.claude/` (skills, hooks, rules) where **hooks are</p>
+<p>  the enforcement layer** — markdown rules alone are advisory; MCP servers are declared</p>
+<p>  per workspace (`.mcp.json` pattern); strong orchestrator-worker systems add scope lock,</p>
+<p>  approval gates, and escalation on top of a minimal role split.</p>
+<li>**Rebuildable state**: git is the baseline reconstruction mechanism; agents add an</li>
+<p>  append-only event log (OpenHands EventStream: typed events replayed left-to-right).</p>
+<p>  Raw unified diff + SHA-256 before/after per entry is enough for code; JSON Patch</p>
+<p>  (RFC 6902) only for structured JSON state. Rebuild = snapshot + replay in sequence</p>
+<p>  order with hash verification; hash mismatch = corruption, stop and report, never skip.</p>
+<p>  Checkpoint systems that store opaque snapshots were rejected (not diffable, not portable).</p>
+<li>**TS agent systems (research pass 2)**: Mastra/VoltAgent (declarative agent</li>
+<p>  descriptors, Zod tools, evals), Vercel AI SDK (stop conditions, per-step gates),</p>
+<p>  OpenAI Agents SDK (typed handoffs, guardrails, idempotent history), Inngest AgentKit</p>
+<p>  (durable steps, human-approval events), LangGraph.js (interrupt + resume gates,</p>
+<p>  checkpoint metadata), Claude Agent SDK (hook taxonomy, permission order, subagent</p>
+<p>  isolation, compaction at boundaries). Full mapping: specs/09 — everything collapses</p>
+<p>  into files + a small TS core; no external runtime.</p>
+<li>**Pass 3 (router/docs/layering)**: drop VECTOR offline (no embeddings runtime;</li>
+<p>  just-in-time retrieval beats precomputed indexes for code agents) → deterministic</p>
+<p>  FUZZY fallback; cut the cognitive-modes config; sidecar convention needs an</p>
+<p>  enforcement check (no public precedent found); manifest-driven wiki + llms.txt /</p>
+<p>  llms-full.txt (llmstxt.org) as agent-facing index; 6-layer override cascade</p>
+<p>  (managed → session → local → project → user → core) with @override marking;</p>
+<p>  FRAMEWORK.json snapshot-hash template tracking (cruft model, offline); schema_version</p>
+<p>  additive-only policy on every JSON state/config file.</p>
+<h2>4. User scope decisions</h2>
+<p>1. **All edits to existing files happen only as diffs or appends.** No full-file rewrite</p>
+<p>   of an existing file (exception: new files, and files under ~300 tokens).</p>
+<p>2. **Rebuild a file to any state.** Every mutation is journaled; snapshot + replay</p>
+<p>   reconstructs any historical state.</p>
+<p>3. **Lean diff log**: one append-only `diff-log.jsonl` with a small schema (id, ts, agent,</p>
+<p>   session, seq, path, op, before_sha, after_sha, diff, parent, meta).</p>
+<p>4. **Minimal role set**: conceptualizer + taskmaster (+ TEMPLATE). Specialists added later,</p>
+<p>   never pre-built.</p>
+<p>5. This workspace is the **base agent factory**: it must be able to stamp out child</p>
+<p>   workspaces from its own templates.</p>
+<h2>5. Target structure</h2>
+<pre>
+AGENT/
+├── AGENTS.md                  # pointer contract (any tool&#x27;s entrypoint, &lt;40 lines)
+├── CONTEXT.md                 # authoritative index; &quot;not listed = not authority&quot;
+├── HANDOFF.md                 # state transfer between sessions (Apex format)
+├── PLAN.md                    # this plan
+├── specs/                     # build specs (this pass)
+├── instructions/              # build instructions (this pass)
+├── wiki/                      # generated human-facing HTML + llms.txt (spec 11)
+└── .agent/                    # the framework (built after plan approval)
+    ├── core/                  # Layer Supertype: inherited by every profile and child
+    │   ├── agent.md           # runtime contract, environment facts, stage loop
+    │   ├── constitution.md    # hard rules, always loaded, &lt;=200 lines
+    │   ├── protocol.md        # message DTOs: SCOPE-LOCK ... FINAL-REPORT
+    │   └── README.md + VERSION
+    ├── registry/              # Registry pattern: well-known descriptors
+    │   ├── agents.json        # ONE registry (role, stage, model_tier, skills, tools)
+    │   └── models.json        # model tier ladder
+    ├── profiles/              # subclasses of core/ (inheritance)
+    │   └── conceptualizer.md, taskmaster.md, TEMPLATE.md, README.md
+    ├── contracts/             # segregated interfaces (was rules/)
+    │   ├── edit-protocol.md, observation.md, recovery.md, verification.md,
+    │   └── context-budget.md, README.md
+    ├── behaviors/             # application layer: use cases
+    │   ├── stages/            # 01-navigate .. 04-verify (one file per stage)
+    │   └── workflows/         # runbooks: new-task, handoff, add-skill, rebuild-file
+    ├── factories/             # object factories (creation)
+    │   ├── workspace-factory/ # stamps child workspaces from templates/
+    │   └── role-factory/      # instantiates agent instances from registry/
+    ├── src/                   # TypeScript domain model + adapters (P6)
+    │   └── domain/, repositories/, services/, cli/
+    ├── skills/                # local skill library + index.md; Python allowed here
+    ├── state/                 # snapshots/ (data source, regenerable)
+    ├── runs/                   # durable per-task run state: gate.json, resume.json
+    ├── logs/                  # data source, append-only: diff-log.jsonl, sessions/,
+    │                          # builds/, ci-runs.md, INCIDENTS.md, journal.md
+    ├── benchmarks/            # metrics.jsonl + README (definitions)
+    ├── config/                # composition root: routing.json, FRAMEWORK.json
+    ├── local/                 # gitignored per-machine overrides (spec 12 layering)
+    └── .env.example           # secrets template; .env gitignored
+</pre>
+<h2>6. Improvements over WorkspaceAlpha</h2>
+<p>1. **Offline-first**: no PyPI bootstrap, no pip. Pure markdown/JSON; scripts are stdlib-only</p>
+<p>   and deferred until shell execution is available.</p>
+<p>2. **One registry, one skill index, one status doc** — Alpha had three overlapping agent</p>
+<p>   registries and two skill indexes that could drift.</p>
+<p>3. **Diff/append-only editing + diff log + rebuild** (new capability, user scope).</p>
+<p>4. **Observation contract + error recovery contract as first-class rules** (from</p>
+<p>   agent-harness-construction): every tool result reports status/summary/next_actions/</p>
+<p>   artifacts; every error path carries root-cause hint, safe retry, stop condition.</p>
+<p>5. **Generated vs append-only separation**: `state/` regenerable, `logs/` never cleaned by</p>
+<p>   any build step (Alpha mixed both in `.context/`).</p>
+<p>6. **No stub directories**; every dir has a populated purpose or does not exist.</p>
+<p>7. **200-line cap enforced on framework files**, split parts cross-referenced (Apex rule).</p>
+<p>8. **Factory function explicit** (`factories/`), not implied.</p>
+<p>9. **Hooks gap stated honestly**: markdown rules are advisory; enforcement contract is</p>
+<p>   defined in contracts/edit-protocol.md for a later hook/script phase (needs shell).</p>
+<h2>7. Build phases (post-approval)</h2>
+<li>**P1 core contract**: AGENTS.md, core/ (agent.md, constitution.md, protocol.md).</li>
+<li>**P2 structure**: registry/, profiles/ (2 roles + TEMPLATE), contracts/ (5), behaviors/stages/ (4).</li>
+<li>**P3 state + logs**: logs/ skeleton, diff-log schema file, benchmarks/, config/.</li>
+<li>**P4 factories**: factories/ templates + stamp-out procedure doc.</li>
+<li>**P5 verification pass**: line counts &lt;=200, CONTEXT.md lists every file, edit-protocol</li>
+<p>  dry run on one seeded file, rebuild dry run from diff log. Then HANDOFF.md.</p>
+<li>**P6 (deferred, needs shell)**: git init; verify node + tsc/tsx on device; build</li>
+<p>  TypeScript `src/` (domain, repositories, services, cli) per specs 01 + 09; validators,</p>
+<p>  journal, rebuild, stamp-out commands; hook registry + gate watcher; skills may ship</p>
+<p>  Python scripts.</p>
+<h2>8. Acceptance criteria</h2>
+<p>1. Every file &lt;=200 lines; splits carry cross-references.</p>
+<p>2. CONTEXT.md indexes every file; nothing exists outside the index.</p>
+<p>3. Edit protocol dry run: seed file → modify via diff → append → rebuild original from</p>
+<p>   log → hashes match.</p>
+<p>4. Rebuild procedure documented such that any agent can execute it without asking.</p>
+<p>5. Factory dry run: stamps a child workspace skeleton from templates with 0 manual edits.</p>
+<p>6. No PyPI/pip/network anywhere in the documented build path.</p>
+<p>7. Hierarchy follows the OOP model (§10): core inherited by profiles and children;</p>
+<p>   a stamped child passes the same base checks (substitutability); modules wired via</p>
+<p>   config/ as composition root.</p>
+<p>8. Gate round-trip documented and dry-run: gate.json → resume.json with a typed resume</p>
+<p>   value; stage replay skips completed steps (spec 09).</p>
+<p>9. Every JSON state/config file carries `schema_version` (additive-only, spec 01</p>
+<p>   invariant 6); FUZZY fallback has a self-check; wiki + llms.txt regenerate from one</p>
+<p>   docs manifest.</p>
+<h2>9. Open questions</h2>
+<li>Skill library: port anything from Alpha&#x27;s 3,520-skill library now, or start empty with</li>
+<p>  index.md + authoring rules only? (Recommended: start empty.)</p>
+<li>Model tiers: keep Alpha&#x27;s 3-tier ladder shape in registry/models.json with placeholder</li>
+<p>  entries, or defer until models are chosen?</p>
+<li>Child workspace naming scheme for factories/ output (e.g., `workspaces/&lt;name&gt;/`)?</li>
+<h2>10. OOP and layering model (PoEAA)</h2>
+<p>Full mapping in [specs/01 §OOP mapping](specs/01-framework-spec.md). Summary:</p>
+<li>**Layers**: interface (AGENTS.md, core/agent.md, profiles/) · application workflow</li>
+<p>  (behaviors/, factories/) · domain (core/constitution.md, core/protocol.md,</p>
+<p>  contracts/, registry/) · data source (logs/, state/). No layer reaches past its</p>
+<p>  boundary; no pass-through layering.</p>
+<li>**Inheritance**: core/ = Layer Supertype, inherited verbatim by every profile and</li>
+<p>  child workspace. profiles/ subclass core/; TEMPLATE.md is the abstract base for</p>
+<p>  future specialists. Children override only in marked local sections (open-closed).</p>
+<li>**Composition**: a workspace is composed of modules (registry, logs, state, skills,</li>
+<p>  benchmarks); config/routing.json is the composition root. behaviors/ depend on</p>
+<p>  contracts/ interfaces, never on concrete tools (dependency inversion, interface</p>
+<p>  segregation: stages load only the contracts they need).</p>
+<li>**Factories**: factories/workspace-factory/ (Abstract Factory + prototype stamp-out,</li>
+<p>  spec 08); factories/role-factory/ instantiates agents from registry/agents.json</p>
+<p>  (Registry pattern). src/ (P6) adds DiffLogRepository, SnapshotStore, SessionService</p>
+<p>  (Unit of Work), StampOutService — persistence hidden behind repositories.</p>
+<h2>11. Language policy</h2>
+<li>Logic and scripting: TypeScript (`src/`, validators, journal, rebuild, stamp-out).</li>
+<li>Skills: Python scripts allowed under `skills/`.</li>
+<li>Everything else: markdown + JSON.</li>
+<li>P6 gate: verify node + tsc/tsx on device before `src/`; if absent, stop and ask (constitution).</li>

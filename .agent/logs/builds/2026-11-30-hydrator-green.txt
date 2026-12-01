@@ -1,0 +1,101 @@
+npm notice run agenticplatformsetup@0.1.0 test
+npm notice run node node_modules/typescript/lib/tsc.js && node --test dist/tests/ts/canonical.test.js dist/tests/ts/router.test.js dist/tests/ts/loop-detector.test.js dist/tests/ts/rebuild.test.js dist/tests/ts/hydrator.test.js
+✔ canonicalJson sorts keys recursively (1.832656ms)
+✔ canonicalJson uses compact separators (no whitespace) (0.241093ms)
+✔ canonicalLine adds exactly one trailing newline (0.161459ms)
+✔ arrays preserve order, objects get sorted (0.150834ms)
+✔ refuses a decision-less request (invariant 3) (2.546406ms)
+✖ assembles named files in order, skips missing (0.648229ms)
+✖ envelope head matches the prompts/envelope contract (0.346562ms)
+✖ over-ceiling bundle truncates at file boundaries with a notice (0.30651ms)
+✖ deterministic: same inputs, same bundle text, always (0.290938ms)
+✔ stagnation: 3 identical (sha,status) turns -> warning (1.734583ms)
+✔ stagnation: 2 identical turns are clear (1.183385ms)
+✔ failure_persistence: same signature 2x at tail -> warning (1.101302ms)
+✔ repetition: same tool+args 3x in 6-turn window -> warning (0.244114ms)
+✔ repetition: args differ -> no signal (legitimate iteration) (0.188594ms)
+✔ intent_gap: strong phrase + same action pair -> halt (Python parity) (0.166354ms)
+✔ intent_gap: pair followed by a different action -> warning (0.221615ms)
+✔ intent_gap: two consecutive -> halt (0.196459ms)
+✔ intent_gap: weak fillers do not count (0.17198ms)
+✔ worst: halt > warning > clear (0.313906ms)
+✔ empty turns -> no signals (0.149375ms)
+✔ gate 12: 10 fixtures, 8 loop / 2 clear, precision >= 0.8 (14.606667ms)
+✔ fold: empty events -> empty state (2.49026ms)
+✔ fold: counts events per run and per type (0.235417ms)
+✔ fold: seq gap -> corruption error (never skip) (0.36651ms)
+✔ fold: deterministic — same events, same state, always (0.182552ms)
+✔ gate 13: 5 fixtures byte-identical, 5 consecutive runs (11.850781ms)
+✔ rule tier: skill queries -> DIRECT at confidence 1.0 (1.63901ms)
+✔ rule tier: .md paths -> STAIR (0.142187ms)
+✔ rule tier: relational words -> GRAPH (0.22125ms)
+✔ classifier tier: two domain signals reach the floor (0.239062ms)
+✔ fuzzy tier: no signals -> ambiguous (1.335833ms)
+✔ fuzzy tier: best-overlap entry becomes the target (0.282916ms)
+✔ classifier tier: below-floor query stays fuzzy (0.160156ms)
+✔ pyFloat renders integral floats Python-style (0.146407ms)
+✔ distributionJson matches golden byte-for-byte (3.999948ms)
+✔ distributionJson zero-total does not emit NaN (0.340208ms)
+✔ distributionJson key order is sorted (canonical) (1.813958ms)
+ℹ tests 37
+ℹ suites 0
+ℹ pass 33
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 178.28401
+
+✖ failing tests:
+
+test at dist/tests/ts/hydrator.test.js:29:1
+✖ assembles named files in order, skips missing (0.648229ms)
+  Error: unresolved constraint keys: ["constitution","agent_contract","profile","token_ceiling","working_memory","episodic","semantic_lesson"]
+      at assertAll (file:///storage/emulated/0/AGENT/dist/src/hydrator.js:25:15)
+      at hydrate (file:///storage/emulated/0/AGENT/dist/src/hydrator.js:34:5)
+      at TestContext.<anonymous> (file:///storage/emulated/0/AGENT/dist/tests/ts/hydrator.test.js:30:15)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at dist/tests/ts/hydrator.test.js:36:1
+✖ envelope head matches the prompts/envelope contract (0.346562ms)
+  Error: unresolved constraint keys: ["constitution","agent_contract","profile","token_ceiling","working_memory","episodic","semantic_lesson"]
+      at assertAll (file:///storage/emulated/0/AGENT/dist/src/hydrator.js:25:15)
+      at hydrate (file:///storage/emulated/0/AGENT/dist/src/hydrator.js:34:5)
+      at TestContext.<anonymous> (file:///storage/emulated/0/AGENT/dist/tests/ts/hydrator.test.js:37:15)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at dist/tests/ts/hydrator.test.js:42:1
+✖ over-ceiling bundle truncates at file boundaries with a notice (0.30651ms)
+  Error: unresolved constraint keys: ["constitution","agent_contract","profile","token_ceiling","working_memory","episodic","semantic_lesson"]
+      at assertAll (file:///storage/emulated/0/AGENT/dist/src/hydrator.js:25:15)
+      at hydrate (file:///storage/emulated/0/AGENT/dist/src/hydrator.js:34:5)
+      at TestContext.<anonymous> (file:///storage/emulated/0/AGENT/dist/tests/ts/hydrator.test.js:43:15)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at dist/tests/ts/hydrator.test.js:48:1
+✖ deterministic: same inputs, same bundle text, always (0.290938ms)
+  Error: unresolved constraint keys: ["constitution","agent_contract","profile","token_ceiling","working_memory","episodic","semantic_lesson"]
+      at assertAll (file:///storage/emulated/0/AGENT/dist/src/hydrator.js:25:15)
+      at hydrate (file:///storage/emulated/0/AGENT/dist/src/hydrator.js:34:5)
+      at TestContext.<anonymous> (file:///storage/emulated/0/AGENT/dist/tests/ts/hydrator.test.js:49:17)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)

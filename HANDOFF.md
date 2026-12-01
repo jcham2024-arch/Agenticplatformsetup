@@ -30,12 +30,12 @@
 
 ## PENDING PUSH (read first, next agent)
 
-Local commit `f6b20c7` (feat(next001): MCP stdlib server+client, permission
+Local commit `26eed32` (feat(next001): MCP stdlib server+client, permission
 presets + executor, PTC, hooks, replay, web UI — gate 16; 27 files, v0.3.0)
 is committed on device `main` but NOT pushed: the app push fails while an
 agent chat is open (app bug), and password git push is unsupported. Action:
 push `main` to origin (app or Termux with token), then verify Actions run for
-`f6b20c7` is green (9 jobs incl. new `feature-gates`). Everything in the
+`26eed32` is green (9 jobs incl. new `feature-gates`). Everything in the
 commit is verified on-device: npm test 56/56, verify.py --fixtures 0 failures
 (gate 16 PASS), ledger restored to HEAD after test pollution (nx-0002).
 

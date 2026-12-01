@@ -1,0 +1,4 @@
+bootstrap: .agent/ seed v0.1.0
+NOTE:  64 file(s) on disk not fully referenced in CONTEXT.md (rule 10 check — §B lists per-area, not full paths; informational)
+wiki built: 22 pages -> /storage/emulated/0/AGENT/wiki
+Workspace ready. Read .agent/core/agent.md, then your profile in .agent/profiles/ (conceptualizer, taskmaster, integrator).

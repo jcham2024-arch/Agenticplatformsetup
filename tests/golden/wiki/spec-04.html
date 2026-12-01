@@ -1,0 +1,85 @@
+<!doctype html><meta charset=utf-8><title>Roles and message protocol</title><style>body{font-family:system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;line-height:1.55}
+nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit}
+.search{width:100%;padding:.5rem;margin:1rem 0;font-size:1rem}
+.layer{margin-top:1.5rem;font-weight:700}code{background:#f4f4f4;padding:.1rem .3rem}
+</style><p><a href=index.html>← wiki</a> / Specs</p><h1>Spec 04 — Roles and message protocol</h1>
+<p>Role set (revised by WA-APS-001 Flaw 4 fix): **conceptualizer + taskmaster +</p>
+<p>integrator**, plus TEMPLATE for future specialists. Specialists are added when a</p>
+<p>repeated need appears, never pre-built. Each profile ships as `.md` + `.yaml` pair</p>
+<p>(gate: 3+3 + TEMPLATE).</p>
+<h2>Roles</h2>
+<h3>conceptualizer (human-facing)</h3>
+<li>Owns ALL human communication: clarifies intent, locks scope, presents results.</li>
+<li>Never delegates human conversation to subagents.</li>
+<li>Performs stage 01 (navigate) and stage 02 (plan) for any human request; issues the</li>
+<p>  scope lock; grants approvals that gates require.</p>
+<li>Decides escalate-vs-act: destructive, publishing, or scope-changing decisions go to</li>
+<p>  the human (constitution rule).</p>
+<h3>taskmaster (subagent-facing)</h3>
+<li>Planning, supervision, integration, synthesis. Never talks to the human directly;</li>
+<p>  communicates through STATUS/ESCALATION messages the conceptualizer relays.</p>
+<li>Executes stage 03 (execute) under an approved scope lock; hands outputs to the</li>
+<p>  integrator for stage 04 (verify).</p>
+<li>Folds the dispatcher/manager role of the Alpha framework: one role plans, delegates,</li>
+<p>  and integrates worker inputs; no separate manager profiles.</p>
+<h3>TEMPLATE.md</h3>
+<p>Contract for future specialists: name, owner, inputs, outputs, allowed tools, the two</p>
+<p>protocol messages it may send/receive. A profile that cannot fill the template is not</p>
+<p>created.</p>
+<h3>integrator (verification-facing, added by WA-APS-001)</h3>
+<li>Merges worker outputs, runs the verifier, owns the final acceptance check: reads</li>
+<p>  the diff log, runs checks, decides done-or-loop-back (the RUN-PROTOCOL discipline</p>
+<p>  previously overloaded onto taskmaster).</p>
+<li>Owns the loop-detector response: `warning` logged, `halt` stops the session and</li>
+<p>  notifies the human (spec 15).</p>
+<li>Smallest role, most critical: no delegation, no scope changes — verification only.</li>
+<p>Profiles subclass core/ (Layer Supertype): they inherit the constitution and runtime</p>
+<p>contract and add only role-specific behavior. Protocol messages are DTOs — transport</p>
+<p>shapes at the boundary, never carrying domain logic.</p>
+<h2>Ownership table (profiles/README.md)</h2>
+<p>| Area | Owner |</p>
+<p>|---|---|</p>
+<p>| Human communication, scope, approvals | conceptualizer |</p>
+<p>| Plans, delegation, dispatch | taskmaster |</p>
+<p>| Integration, verification, acceptance, loop response | integrator |</p>
+<p>| Rules/, stages/ content | taskmaster (edits via protocol below) |</p>
+<p>| logs/, benchmarks/ | taskmaster |</p>
+<p>| factory/, profiles/ | conceptualizer |</p>
+<h2>Message protocol (conceptualizer ↔ taskmaster)</h2>
+<p>Typed messages, from Alpha&#x27;s protocol.md (kept because it is load-bearing):</p>
+<p>| Type | Direction | Meaning |</p>
+<p>|---|---|---|</p>
+<p>| SCOPE-LOCK | conceptualizer → taskmaster | Approved objective + constraints; taskmaster may not exceed it |</p>
+<p>| PLAN-READY | taskmaster → conceptualizer | Plan + open questions, awaiting approval |</p>
+<p>| APPROVAL | conceptualizer → taskmaster | Go, with any plan amendments |</p>
+<p>| STATUS | taskmaster → conceptualizer | Progress + what changed; no approval needed |</p>
+<p>| ESCALATION | taskmaster → conceptualizer | Blocked or decision needed; includes options + recommendation |</p>
+<p>| FINAL-REPORT | taskmaster → conceptualizer | Result, evidence (commands + exit codes), journal/log paths |</p>
+<p>Rules:</p>
+<p>1. A task starts only under an active SCOPE-LOCK. Drift beyond scope = ESCALATION, not</p>
+<p>   improvisation.</p>
+<p>2. Destructive or irreversible actions inside scope still require APPROVAL</p>
+<p>   (constitution: escalate, don&#x27;t guess).</p>
+<p>3. FINAL-REPORT must cite evidence (exact commands, exit codes, file paths); claims</p>
+<p>   without evidence are a protocol violation (constitution: report honestly).</p>
+<p>4. Every ESCALATION carries ≥2 options and a recommendation — the recipient should be</p>
+<p>   able to answer, not investigate.</p>
+<p>5. Gates are interrupts (LangGraph semantics): an APPROVAL/ESCALATION persists</p>
+<p>   `.agent/runs/&lt;task-id&gt;/gate.json` and blocks; resume arrives as `resume.json`,</p>
+<p>   validated against a typed response schema; stages re-run idempotently, skipping</p>
+<p>   completed steps. Message payloads are typed (Zod in src/domain/messages.ts, P6) with</p>
+<p>   an inputFilter policy deciding how much session history the receiving role sees.</p>
+<p>6. In a single-agent session (no real subagents), the same messages become the</p>
+<p>   agent&#x27;s self-discipline: the agent writes the SCOPE-LOCK and PLAN-READY content into</p>
+<p>   the session log before executing. The contract survives without an orchestrator.</p>
+<h2>Why three roles hold up (evidence)</h2>
+<p>WA-APS-001 Flaw 4: two roles make taskmaster a god-role (planning + supervision +</p>
+<p>integration + verification). The hierarchical-orchestration evidence splits manager</p>
+<p>(global planning, dispatch) from executor verification: taskmaster decomposes and</p>
+<p>dispatches; integrator merges, verifies, and gates on acceptance. RUN-PROTOCOL</p>
+<p>discipline lives in the integrator.</p>
+<p>Anthropic&#x27;s orchestrator-workers pattern: one role decomposes and delegates, workers</p>
+<p>execute, results synthesize — fits multi-file work; strong systems add exactly what this</p>
+<p>protocol has: scope lock, approval gates, escalation. LangGraph supervisor implementations</p>
+<p>converge on the same shape. Additional roles (reviewer, researcher) plug in as TEMPLATE</p>
+<p>profiles when benchmarks show a need — not before.</p>

@@ -1,0 +1,60 @@
+<!doctype html><meta charset=utf-8><title>HANDOFF</title><style>body{font-family:system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;line-height:1.55}
+nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit}
+.search{width:100%;padding:.5rem;margin:1rem 0;font-size:1rem}
+.layer{margin-top:1.5rem;font-weight:700}code{background:#f4f4f4;padding:.1rem .3rem}
+</style><p><a href=index.html>← wiki</a> / Plan</p><h1>HANDOFF</h1>
+<h2>State</h2>
+<li>Workspace: AGENT (`/storage/emulated/0/AGENT`), file-tools-only session (no shell).</li>
+<li>Cloud home: github.com/jcham2024-arch/Agenticplatformsetup — `main` @ **07ffd5b9**</li>
+<p>  (P1–P5 build `7223c9df`, blob/path repair `07ffd5b9`, v2 ingestion in progress).</p>
+<li>Execution record: `.agent/logs/sessions/2026-11-26-p1-p5-build.md` + git history.</li>
+<p>  (The SDD ledger `.superpowers/sdd/BUILD-STEPS/progress.md` was lost in a local</p>
+<p>  workspace rewind at 2026-11-27T01:08:47Z; commits are the record now.)</p>
+<li>2026-11-27 events: external repo review caught sha-rotated blob/path assignments</li>
+<p>  in `7223c9df` (root + ~20 framework files held neighboring content) → repaired in</p>
+<p>  `07ffd5b9` (verified by raw-content fetches); workspace rewind deleted local</p>
+<p>  `.agent/` + root contract files → CONTEXT/HANDOFF restored from file-history,</p>
+<p>  remote is canonical; WA-APS-001 + WA-COMMERCIAL-001 ingested (PLAN-2.md, specs</p>
+<p>  13–15, BUILD-STEPS §v2, scaffolding).</p>
+<h2>Committed Changes (built this session)</h2>
+<p>| # | Change | Files |</p>
+<p>|---|---|---|</p>
+<p>| 1 | P1 core contract | `AGENTS.md`, `.agent/core/{agent,constitution,protocol}.md`, `.agent/{README.md,VERSION}` |</p>
+<p>| 2 | P2 structure | `registry/` (2), `profiles/` (4), `contracts/` (6), `behaviors/stages/` (4), `behaviors/workflows/` (4) |</p>
+<p>| 3 | P3 state + logs | `logs/` (4 files + `sessions/`; `builds/` lands at first build output), `state/` (2), `runs/` (2), `benchmarks/` (2), `config/routing.json`, `FRAMEWORK.json`, `.env.example` |</p>
+<p>| 4 | P4 factories | `workspace-factory/` (README + 18 templates), `role-factory/README.md` |</p>
+<p>| 5 | P5 verification | `CONTEXT.md`, edit dry run (`specs/_selfcheck-seed.md` + diff-log sc-0001…0004), session summary, this file |</p>
+<p>| 6 | P3-mem (v2) | `memory/` 3 tiers + 6 lessons + episodic chain, `ledger/events.jsonl` (backfilled), spec-gap + loop workflows (BUILD-STEPS §v2 steps 5–7) |</p>
+<h2>What Remains</h2>
+<p>| Task | Status | Notes |</p>
+<p>|---|---|---|</p>
+<p>| P6 git init + .gitignore | blocked | needs shell |</p>
+<p>| P6 node/tsc gate | blocked | verify before any `src/` work; absent ⇒ stop and ask |</p>
+<p>| P6 TypeScript `src/` | blocked | specs 01+09 (domain/repositories/services/cli) |</p>
+<p>| P6 validators + generators | blocked | check-lines, build-graph, build-wiki (+llms.txt), framework-sync, stamp |</p>
+<p>| P6 hooks + gate watcher | blocked | edit-protocol enforcement at tool boundary |</p>
+<p>| P1′ scaffolding | done this pass | docs/extension-points.md, LICENSE, CHANGELOG, CONTRIBUTING, .gitignore, adr/0001+index, ci.yml (authored) |</p>
+<p>| P3-mem | done this pass | memory/ 3 tiers (6 lessons seeded, episodic genesis + chain index), ledger/events.jsonl (5 backfilled entries), handling-a-spec-gap.md + handling-a-loop.md; gates: 1–3 met, 4–5 authored (spec 13) |</p>
+<p>| P2′ → P6-alt | pending | per BUILD-STEPS §v2; gates authored, execute when shell/CI exists |</p>
+<p>| registry/models.json tiers | open | placeholders `unassigned` until operator picks models |</p>
+<p>| skills library | open | starts empty — settled (PLAN-2 §7, rationale in README/CONTRIBUTING) |</p>
+<p>| 4 instruction MDs not attached | open | ROUTER-EXECUTOR-REVISION, DEFAULT-STATE-PUNCHLIST, APEX-VERIFICATION-HARDENING, PROJECT-FAMILY-ARCHITECTURE — attach before P4′/P5′ if they change the router/executor split |</p>
+<h2>Unresolved Issues</h2>
+<p>1. JSON files (agents.json, models.json, routing.json, FRAMEWORK.json, template</p>
+<p>   registry) are validated by structural read only — no parser offline; machine</p>
+<p>   validation is P6 (`schema_version` gate). Evidence: ledger flags per file.</p>
+<p>2. diff-log fingerprints use bytes/lines, not sha256 (no shell). Corrections live in</p>
+<p>   sc-0004; schema treats `uncomputed:offline` as an error until P6 — accepted,</p>
+<p>   ledgered.</p>
+<p>3. `plans` stale refs fixed pre-build (duplicate step 17, path renames) — pushed</p>
+<p>   fix not yet re-synced to GitHub (repo has pre-fix BUILD-STEPS/PLAN).</p>
+<h2>Notes for Next Agent</h2>
+<li>P6 hazard: the workspace root already contains a `.git/` directory — inspect it</li>
+<p>  (`git status`, remote, history) before any `git init`; do not blindly re-init.</p>
+<li>Do: read `AGENTS.md` → `core/constitution.md` → your profile before acting.</li>
+<li>Do: follow `.agent/contracts/edit-protocol.md` — diffs/appends only; journal everything</li>
+<p>  (`logs/diff-log.jsonl` schema in `specs/03`).</p>
+<li>Don&#x27;t: edit `core/` in a child; overrides go in marked `&gt; @override` sections.</li>
+<li>Don&#x27;t: run P6 steps without the node/tsc gate (constitution rule 4 — no silent</li>
+<p>  fallback).</p>
+<li>The ledger&#x27;s Ruling: lines are binding context — read them before deviating.</li>

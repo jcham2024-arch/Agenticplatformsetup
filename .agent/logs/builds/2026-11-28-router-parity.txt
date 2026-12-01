@@ -1,0 +1,2 @@
+{"cls_pct_of_rest":75.0,"counts":{"classifier":12,"fuzzy":4,"rule":35},"fuzzy_pct":7.8,"mismatches":[],"rule_pct":68.6,"total":51}
+GATE 11: PASS

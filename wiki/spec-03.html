@@ -1,0 +1,69 @@
+<!doctype html><meta charset=utf-8><title>Diff log and rebuild</title><style>body{font-family:system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;line-height:1.55}
+nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit}
+.search{width:100%;padding:.5rem;margin:1rem 0;font-size:1rem}
+.layer{margin-top:1.5rem;font-weight:700}code{background:#f4f4f4;padding:.1rem .3rem}
+</style><p><a href=index.html>← wiki</a> / Specs</p><h1>Spec 03 — Diff log and rebuild-to-any-state</h1>
+<p>User scope rule: **rebuild a file to any state**, with a **lean diff log**.</p>
+<h2>The log</h2>
+<p>`.agent/logs/diff-log.jsonl` — append-only, one JSON object per line, UTF-8.</p>
+<p>Never rewrite, never reorder, never delete. Compaction (if ever needed) happens only</p>
+<p>by archiving to `state/` with a snapshot, never in place.</p>
+<h3>Schema (one line)</h3>
+<pre>
+{&quot;id&quot;:&quot;uuid4&quot;,&quot;ts&quot;:&quot;2026-01-01T00:00:00Z&quot;,&quot;agent&quot;:&quot;taskmaster&quot;,&quot;session&quot;:&quot;s-001&quot;,&quot;seq&quot;:3,
+ &quot;path&quot;:&quot;src/a.py&quot;,&quot;op&quot;:&quot;modify&quot;,&quot;before_sha&quot;:&quot;&lt;sha256&gt;&quot;,&quot;after_sha&quot;:&quot;&lt;sha256&gt;&quot;,
+ &quot;diff&quot;:&quot;&lt;unified diff or anchored replace text or null&gt;&quot;,&quot;parent&quot;:&quot;&lt;previous entry id or null&gt;&quot;,
+ &quot;meta&quot;:{&quot;tool&quot;:&quot;edit_file&quot;,&quot;bytes&quot;:412}}
+</pre>
+<p>Field rules:</p>
+<li>`id`: uuid4; `parent`: id of the previous entry for the same `path` (chain), else null.</li>
+<li>`seq`: monotonic per log (global append counter, derived from line count at append time).</li>
+<li>`op`: `add` | `modify` | `replace` | `append` | `delete` | `rename`.</li>
+<p>  `append` entries carry the appended text in `diff` and no anchor. `add` carries the</p>
+<p>  full initial content in `diff`. `delete`/`rename` set `after_sha` accordingly.</p>
+<li>`before_sha`/`after_sha`: SHA-256 of file content before/after the mutation</li>
+<p>  (empty file = sha of empty string). `rename` also records `&quot;rename_from&quot;`.</p>
+<li>`diff`: unified diff for `modify`/`replace`; appended text for `append`; full content</li>
+<p>  for `add`; null when operation is structural only.</p>
+<h2>Ordering guarantee (write-ahead discipline)</h2>
+<p>Append the log entry **immediately after** the mutation succeeds and **before** any</p>
+<p>other file work continues. A crash between mutation and append leaves the file ahead of</p>
+<p>the log; stage 04 verify detects this as a `before_sha` mismatch on the next entry and</p>
+<p>repairs by re-snapshotting (never by silently re-writing history).</p>
+<p>Run-state vs file-state (revised by spec 13): the diff log is the FILE-state WAL;</p>
+<p>`.agent/ledger/events.jsonl` is the SESSION-state WAL (typed events, replayed by</p>
+<p>`tools/rebuild.py`). Per-step run records live in the session log (`{stepId,</p>
+<p>status, result, ts}`). A file mutation appears in both. Claude SDK&#x27;s split (sessions</p>
+<p>persist conversation; file checkpointing persists files) matches this design.</p>
+<h2>Rebuild-to-any-state</h2>
+<p>Given a target `path` and a point in time (entry `id` or `seq`):</p>
+<p>1. Find the latest **snapshot** of that file at or before the target: `state/snapshots/`</p>
+<p>   stores the last verified content per file (written every N=50 entries for that path,</p>
+<p>   or at session end, whichever first; snapshot filename: `&lt;sanitized-path&gt;.&lt;seq&gt;.&lt;sha8&gt;`).</p>
+<p>2. Start from the snapshot (or, if none, from `op=add`&#x27;s `diff` full content).</p>
+<p>3. Replay log entries for that path in `seq` order up to the target, applying each</p>
+<p>   `diff`/append text.</p>
+<p>4. Verify after every step: current hash must equal the entry&#x27;s `after_sha`.</p>
+<p>5. **Any hash mismatch or chain gap = corruption. Stop. Report. Never skip an entry.**</p>
+<p>6. Result: rebuilt content + the list of entries replayed, written to the session log.</p>
+<p>Outside-the-log mutations (manual edits, tools that bypass the protocol) are the main</p>
+<p>corruption source; they are detected by step 4 and must be reconciled by hand before</p>
+<p>any further replay. The log is the authority; the working tree is downstream of it.</p>
+<h2>JSON Patch (RFC 6902): not used for code</h2>
+<p>Raw unified diff + SHA-256 is universal, human-reviewable, and sufficient for text</p>
+<p>files. JSON Patch applies only to structured JSON state files if a need appears;</p>
+<p>documented here so the decision is recorded, not re-litigated.</p>
+<h2>What exists elsewhere (avoid rebuilding it)</h2>
+<li>Git (P6) already gives full-tree snapshots and diffs; the diff log exists because</li>
+<p>  commit granularity is coarse and messages are prose, not schema. Log entries may</p>
+<p>  reference a git SHA in `meta` once git exists.</p>
+<li>AndroidHarness `file_history`/`file_restore` is platform-level undo; the diff log is</li>
+<p>  the framework-level, portable journal that works in any harness.</p>
+<h2>Snapshot lifecycle</h2>
+<li>Snapshots are **regenerable state** (that is their purpose) but also the replay</li>
+<p>  shortcut — so they are verified, not blindly trusted: a snapshot whose sha does not</p>
+<p>  match the log entry at its `seq` is discarded and replay starts from `add`.</p>
+<li>Rebuild procedure lives as a runbook: `.agent/behaviors/workflows/rebuild-file.md`.</li>
+<p>Persistence note (PoEAA): the log is the Unit of Work write-ahead log; P6 TypeScript</p>
+<p>accesses it only through a DiffLogRepository (`src/repositories/`) — no caller reads or</p>
+<p>writes `logs/` directly.</p>

@@ -1,0 +1,41 @@
+npm notice run agenticplatformsetup@0.1.0 test
+npm notice run node node_modules/typescript/lib/tsc.js && node --test dist/tests/ts/canonical.test.js dist/tests/ts/router.test.js
+✔ canonicalJson sorts keys recursively (2.016458ms)
+✔ canonicalJson uses compact separators (no whitespace) (0.191771ms)
+✔ canonicalLine adds exactly one trailing newline (0.145469ms)
+✔ arrays preserve order, objects get sorted (0.143021ms)
+✔ rule tier: skill queries -> DIRECT at confidence 1.0 (1.537604ms)
+✔ rule tier: .md paths -> STAIR (0.145052ms)
+✔ rule tier: relational words -> GRAPH (0.204271ms)
+✔ classifier tier: two domain signals reach the floor (0.233907ms)
+✔ fuzzy tier: no signals -> ambiguous (0.213855ms)
+✔ pyFloat renders integral floats Python-style (0.16224ms)
+✖ distributionJson matches golden byte-for-byte (1.409948ms)
+✔ distributionJson key order is sorted (canonical) (1.509323ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 11
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 156.596042
+
+✖ failing tests:
+
+test at dist/tests/ts/router.test.js:42:1
+✖ distributionJson matches golden byte-for-byte (1.409948ms)
+  Error: ENOENT: no such file or directory, open '/storage/emulated/0/AGENT/dist/tests/golden/routing/distribution.json'
+      at readFileSync (node:fs:483:20)
+      at TestContext.<anonymous> (file:///storage/emulated/0/AGENT/dist/tests/ts/router.test.js:43:20)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    errno: -2,
+    code: 'ENOENT',
+    syscall: 'open',
+    path: '/storage/emulated/0/AGENT/dist/tests/golden/routing/distribution.json'
+  }

@@ -1,0 +1,37 @@
+npm notice run agenticplatformsetup@0.1.0 test
+npm notice run node node_modules/typescript/lib/tsc.js && node --test dist/tests/ts/canonical.test.js dist/tests/ts/router.test.js dist/tests/ts/loop-detector.test.js
+✔ canonicalJson sorts keys recursively (1.413177ms)
+✔ canonicalJson uses compact separators (no whitespace) (0.202031ms)
+✔ canonicalLine adds exactly one trailing newline (0.15724ms)
+✔ arrays preserve order, objects get sorted (0.138489ms)
+✔ stagnation: 3 identical (sha,status) turns -> warning (1.713854ms)
+✔ stagnation: 2 identical turns are clear (1.173021ms)
+✔ failure_persistence: same signature 2x at tail -> warning (0.958645ms)
+✔ repetition: same tool+args 3x in 6-turn window -> warning (0.180833ms)
+✔ repetition: args differ -> no signal (legitimate iteration) (0.172865ms)
+✔ intent_gap: strong phrase + same action pair -> halt (Python parity) (0.158958ms)
+✔ intent_gap: pair followed by a different action -> warning (0.177084ms)
+✔ intent_gap: two consecutive -> halt (0.163438ms)
+✔ intent_gap: weak fillers do not count (0.175104ms)
+✔ worst: halt > warning > clear (0.295156ms)
+✔ empty turns -> no signals (0.142031ms)
+✔ gate 12: 10 fixtures, 8 loop / 2 clear, precision >= 0.8 (3.765677ms)
+✔ rule tier: skill queries -> DIRECT at confidence 1.0 (1.644531ms)
+✔ rule tier: .md paths -> STAIR (0.152031ms)
+✔ rule tier: relational words -> GRAPH (0.215208ms)
+✔ classifier tier: two domain signals reach the floor (0.239844ms)
+✔ fuzzy tier: no signals -> ambiguous (0.227344ms)
+✔ fuzzy tier: best-overlap entry becomes the target (0.160209ms)
+✔ classifier tier: below-floor query stays fuzzy (0.145521ms)
+✔ pyFloat renders integral floats Python-style (0.14724ms)
+✔ distributionJson matches golden byte-for-byte (1.636303ms)
+✔ distributionJson zero-total does not emit NaN (0.331927ms)
+✔ distributionJson key order is sorted (canonical) (1.378698ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 165.973177

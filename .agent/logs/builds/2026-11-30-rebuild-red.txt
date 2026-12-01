@@ -1,0 +1,4 @@
+npm notice run agenticplatformsetup@0.1.0 test
+npm notice run node node_modules/typescript/lib/tsc.js && node --test dist/tests/ts/canonical.test.js dist/tests/ts/router.test.js dist/tests/ts/loop-detector.test.js
+tests/ts/rebuild.test.ts(12,48): error TS2307: Cannot find module '../../src/rebuild.js' or its corresponding type declarations.
+tests/ts/rebuild.test.ts(25,50): error TS2322: Type 'string' is not assignable to type 'LedgerEventType'.

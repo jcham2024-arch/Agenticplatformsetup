@@ -1,0 +1,26 @@
+# Agenticplatformsetup wiki
+
+Static docs index (llmstxt.org).
+
+- [PLAN — Base Agent Factory](plan.html): Goal, reviewed systems, research evidence, original tree/phases/acceptance.
+- [PLAN-2 — Revised build plan](plan-2.html): WA-APS-001 + WA-COMMERCIAL-001 ingestion: tree v2, phases, invariants, boundary.
+- [HANDOFF](handoff.html): State transfer: built changes, what remains, unresolved, next-agent notes.
+- [Build specs — index](specs-index.html): Authoritative spec index; not listed = not authority.
+- [Framework structure](spec-01.html): Framework structure
+- [Edit protocol](spec-02.html): Edit protocol
+- [Diff log and rebuild](spec-03.html): Diff log and rebuild
+- [Roles and message protocol](spec-04.html): Roles and message protocol
+- [Constitution draft](spec-05.html): Constitution draft
+- [Observation and recovery](spec-06.html): Observation and recovery
+- [Logging and benchmarks](spec-07.html): Logging and benchmarks
+- [Base agent factory](spec-08.html): Base agent factory
+- [TypeScript runtime (P6 migration)](spec-09.html): TypeScript runtime (P6 migration)
+- [Context routing](spec-10.html): Context routing
+- [Documentation system](spec-11.html): Documentation system
+- [Apex merge design](spec-12.html): Apex merge design
+- [Tiered memory and event ledger](spec-13.html): Tiered memory and event ledger
+- [Extension points and boundary](spec-14.html): Extension points and boundary
+- [Python stdlib runtime](spec-15.html): Python stdlib runtime
+- [DIAGNOSTIC-P0](diagnostic.html): Phase-0 state check vs the upgrade tree.
+- [Extension points](extension-points.html): EP-1…EP-8, the open/paid seam.
+- [ADR index](adr-index.html): ADR index

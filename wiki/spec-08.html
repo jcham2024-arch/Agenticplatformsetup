@@ -1,0 +1,59 @@
+<!doctype html><meta charset=utf-8><title>Base agent factory</title><style>body{font-family:system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;line-height:1.55}
+nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit}
+.search{width:100%;padding:.5rem;margin:1rem 0;font-size:1rem}
+.layer{margin-top:1.5rem;font-weight:700}code{background:#f4f4f4;padding:.1rem .3rem}
+</style><p><a href=index.html>← wiki</a> / Specs</p><h1>Spec 08 — Base agent factory</h1>
+<p>This workspace is the **base agent factory**: `.agent/` is the source of truth, and</p>
+<p>`factories/` stamps out child agent workspaces. Alpha&#x27;s `factory/` was an empty</p>
+<p>placeholder; here the function is explicit. Two factories: `workspace-factory/`</p>
+<p>(child workspaces — Abstract Factory + prototype stamp-out) and `role-factory/`</p>
+<p>(agent instances instantiated from `registry/agents.json` descriptors).</p>
+<h2>What a child workspace gets</h2>
+<p>`factories/workspace-factory/templates/` contains the minimal skeleton a child needs to</p>
+<p>run:</p>
+<pre>
+factories/workspace-factory/templates/
+├── AGENTS.md                  # pointer contract (root, &lt;40 lines)
+├── core/                      # Layer Supertype: agent.md, constitution.md, protocol.md
+├── profiles/TEMPLATE.md       # role template (subclasses core/)
+├── contracts/                 # edit-protocol + observation (non-negotiable, copied verbatim)
+├── behaviors/                 # 4 stage files + rebuild-file workflow
+├── logs/                      # skeleton: empty diff-log.jsonl, journal.md, sessions/
+├── state/snapshots/           # empty, regenerable
+├── runs/                      # empty; gate.json/resume.json land here per task
+└── registry/agents.json       # child&#x27;s own registry (starts with the 2 roles)
+</pre>
+<p>Deliberately NOT copied: benchmarks (empty), skills (empty), factory/ itself (children</p>
+<p>are not factories by default — opt-in flag), workflows beyond `rebuild-file.md`.</p>
+<h2>Stamp-out procedure (manual until P6 script)</h2>
+<p>1. Choose `name` and `root` (default `workspaces/&lt;name&gt;/` inside this workspace, or an</p>
+<p>   external path if the user says so).</p>
+<p>2. Copy the template tree to `&lt;root&gt;`, preserving relative layout (prototype stamp-out).</p>
+<p>3. In the child: fill `agent.md` environment facts (workspace path, harness, roles),</p>
+<p>   rename placeholders in AGENTS.md, set `registry/agents.json` roles, empty the</p>
+<p>   logs, write `VERSION` = base version + `-child.1`.</p>
+<p>4. Record the stamp-out: append to base `logs/journal.md` (`work:` entry) and add the</p>
+<p>   child to base CONTEXT.md under &quot;children&quot;.</p>
+<p>5. Verify: child passes the same checks — files ≤200 lines, CONTEXT.md complete,</p>
+<p>   constitution loads, diff-log exists and is empty.</p>
+<h2>Inheritance rules</h2>
+<li>**Inherited verbatim (Layer Supertype)**: core/ (agent.md, constitution.md,</li>
+<p>  protocol.md), edit protocol, observation/recovery contract, diff-log schema,</p>
+<p>  constitution rules 2/3/5/11 (edits journaled, no silent failure, honest reporting,</p>
+<p>  append-only logs). The child never modifies these — inheritance, not copying.</p>
+<li>**Adapted (subclass overrides)**: environment facts, paths, role set (a child may</li>
+<p>  start with 1 role). Overrides live in a marked &quot;Local rules&quot; section; the supertype</p>
+<p>  stays untouched (open-closed).</p>
+<li>**Composed modules**: benchmarks, skills, extra profiles from TEMPLATE, extra</li>
+<p>  workflows — the child&#x27;s composition root (its config/) wires what it uses.</p>
+<li>**Upgrade = re-stamp changed core files via diffs** (edit protocol), bump the</li>
+<p>  VERSION suffix. Substitutability check: the upgraded child passes the base checks.</p>
+<h2>Versioning</h2>
+<p>Base `.agent/VERSION` is semver-ish. Children record the base version they were</p>
+<p>stamped from in their `VERSION` suffix (`-child.1`), so drift is visible. Upgrading a</p>
+<p>child = re-copy changed core files via diffs + bump the suffix.</p>
+<h2>Why this shape</h2>
+<p>The factory keeps the core small and forced through one path: everything a child</p>
+<p>inherits is a file, everything a file is, is in CONTEXT.md, and everything non-core is</p>
+<p>explicitly adapted or local. That makes &quot;what does my child agent get?&quot; answerable by</p>
+<p>listing one directory.</p>

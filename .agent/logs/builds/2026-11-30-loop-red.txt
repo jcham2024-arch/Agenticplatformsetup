@@ -1,0 +1,9 @@
+npm notice run agenticplatformsetup@0.1.0 test
+npm notice run node node_modules/typescript/lib/tsc.js && node --test dist/tests/ts/canonical.test.js dist/tests/ts/router.test.js
+tests/ts/loop-detector.test.ts(10,22): error TS6133: 'readFileSync' is declared but its value is never read.
+tests/ts/loop-detector.test.ts(12,53): error TS2307: Cannot find module '../../src/loop-detector.js' or its corresponding type declarations.
+tests/ts/loop-detector.test.ts(33,21): error TS7006: Parameter 'f' implicitly has an 'any' type.
+tests/ts/loop-detector.test.ts(50,21): error TS7006: Parameter 'f' implicitly has an 'any' type.
+tests/ts/loop-detector.test.ts(60,21): error TS7006: Parameter 'f' implicitly has an 'any' type.
+tests/ts/loop-detector.test.ts(78,21): error TS7006: Parameter 'f' implicitly has an 'any' type.
+tests/ts/loop-detector.test.ts(89,21): error TS7006: Parameter 'f' implicitly has an 'any' type.

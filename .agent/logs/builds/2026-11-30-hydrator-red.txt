@@ -1,0 +1,6 @@
+npm notice run agenticplatformsetup@0.1.0 test
+npm notice run node node_modules/typescript/lib/tsc.js && node --test dist/tests/ts/canonical.test.js dist/tests/ts/router.test.js dist/tests/ts/loop-detector.test.js dist/tests/ts/rebuild.test.js
+tests/ts/hydrator.test.ts(9,25): error TS2307: Cannot find module '../../src/hydrator.js' or its corresponding type declarations.
+tests/ts/hydrator.test.ts(39,33): error TS7006: Parameter 'f' implicitly has an 'any' type.
+tests/ts/hydrator.test.ts(42,45): error TS7006: Parameter 'n' implicitly has an 'any' type.
+tests/ts/hydrator.test.ts(42,48): error TS7006: Parameter 'f' implicitly has an 'any' type.

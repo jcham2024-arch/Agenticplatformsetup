@@ -1,0 +1,48 @@
+npm notice run agenticplatformsetup@0.1.0 test
+npm notice run node node_modules/typescript/lib/tsc.js && node --test dist/tests/ts/canonical.test.js dist/tests/ts/router.test.js dist/tests/ts/loop-detector.test.js dist/tests/ts/rebuild.test.js dist/tests/ts/hydrator.test.js
+✔ canonicalJson sorts keys recursively (1.685885ms)
+✔ canonicalJson uses compact separators (no whitespace) (0.21526ms)
+✔ canonicalLine adds exactly one trailing newline (0.145105ms)
+✔ arrays preserve order, objects get sorted (0.135468ms)
+✔ refuses a decision-less request (invariant 3) (2.728854ms)
+✔ unknown constraint key fails loudly (0.477604ms)
+✔ assembles named files in order, skips missing (2.61901ms)
+✔ envelope head matches the prompts/envelope contract (0.763489ms)
+✔ over-ceiling bundle truncates at file boundaries with a notice (1.20526ms)
+✔ deterministic: same inputs, same bundle text, always (1.278698ms)
+✔ stagnation: 3 identical (sha,status) turns -> warning (1.783906ms)
+✔ stagnation: 2 identical turns are clear (1.187969ms)
+✔ failure_persistence: same signature 2x at tail -> warning (0.163646ms)
+✔ repetition: same tool+args 3x in 6-turn window -> warning (0.270261ms)
+✔ repetition: args differ -> no signal (legitimate iteration) (0.198386ms)
+✔ intent_gap: strong phrase + same action pair -> halt (Python parity) (0.170053ms)
+✔ intent_gap: pair followed by a different action -> warning (0.172448ms)
+✔ intent_gap: two consecutive -> halt (0.158073ms)
+✔ intent_gap: weak fillers do not count (0.18823ms)
+✔ worst: halt > warning > clear (0.384219ms)
+✔ empty turns -> no signals (0.153594ms)
+✔ gate 12: 10 fixtures, 8 loop / 2 clear, precision >= 0.8 (5.085104ms)
+✔ fold: empty events -> empty state (2.555312ms)
+✔ fold: counts events per run and per type (0.236042ms)
+✔ fold: seq gap -> corruption error (never skip) (0.389271ms)
+✔ fold: deterministic — same events, same state, always (0.199792ms)
+✔ gate 13: 5 fixtures byte-identical, 5 consecutive runs (8.988802ms)
+✔ rule tier: skill queries -> DIRECT at confidence 1.0 (1.662969ms)
+✔ rule tier: .md paths -> STAIR (0.143334ms)
+✔ rule tier: relational words -> GRAPH (0.206458ms)
+✔ classifier tier: two domain signals reach the floor (0.23302ms)
+✔ fuzzy tier: no signals -> ambiguous (1.113541ms)
+✔ fuzzy tier: best-overlap entry becomes the target (0.205417ms)
+✔ classifier tier: below-floor query stays fuzzy (0.156823ms)
+✔ pyFloat renders integral floats Python-style (0.174218ms)
+✔ distributionJson matches golden byte-for-byte (1.601666ms)
+✔ distributionJson zero-total does not emit NaN (0.301354ms)
+✔ distributionJson key order is sorted (canonical) (1.711094ms)
+ℹ tests 38
+ℹ suites 0
+ℹ pass 38
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 174.782344

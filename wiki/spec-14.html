@@ -1,0 +1,58 @@
+<!doctype html><meta charset=utf-8><title>Extension points and boundary</title><style>body{font-family:system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;line-height:1.55}
+nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit}
+.search{width:100%;padding:.5rem;margin:1rem 0;font-size:1rem}
+.layer{margin-top:1.5rem;font-weight:700}code{background:#f4f4f4;padding:.1rem .3rem}
+</style><p><a href=index.html>← wiki</a> / Specs</p><h1>Spec 14 — Extension points and the open/paid boundary (P1′)</h1>
+<p>Implements `COMMERCIAL-ARCHITECTURE.md` §2 (extension contract) and §4 (data</p>
+<p>portability). Canonical doc: `docs/extension-points.md` (ships at P1′; this spec is</p>
+<p>the build-side contract). Every extension point ships FIVE artifacts: interface</p>
+<p>definition (Python ABC for the stdlib runtime), wire-format JSON schema, reference</p>
+<p>implementation (open source), stub (`NotImplementedError`) for paid-only points,</p>
+<p>conformance test.</p>
+<h2>EP table</h2>
+<p>| EP | Interface | Purpose | Open-source reference impl | Paid impl |</p>
+<p>|---|---|---|---|---|</p>
+<p>| EP-1 | `ModelProvider` | LLM dispatch | none — deterministic paths run without an LLM | Gemini, OpenRouter, NVIDIA, OpenAI-compatible (GemUi) |</p>
+<p>| EP-2 | `StoreBackend` | persistence: sessions, memory, ledger | JSONL files (`logs/`, `ledger/`) | Postgres + SQLite w/ audit chain (Apex) |</p>
+<p>| EP-3 | `AuthBackend` | identity + authorization | none — single-user, local | JWT + multi-tenant (Apex) |</p>
+<p>| EP-4 | `AuditSink` | receives ledger events for downstream audit | JSONL file (`ledger/` passthrough) | HMAC HashChain (Apex) |</p>
+<p>| EP-5 | `WikiRenderer` | produces the HTML wiki | stdlib template (`tools/build_wiki.py`) | Java/TS template engine |</p>
+<p>| EP-6 | `BridgeTransport` | cross-runtime communication | none — single-runtime | HTTP/JSON (TS bridge) |</p>
+<p>| EP-7 | `Router` | selects the next action | cascade: rules → classifier → FUZZY (spec 10) | Java deterministic router + council |</p>
+<p>| EP-8 | `Executor` | runs tool calls | Python subprocess with allowlist | Java sandbox |</p>
+<h2>Rules (the boundary, enforced by CI)</h2>
+<p>Paid may NOT: modify open-source core files (a needed core change = new extension</p>
+<p>point = framework MAJOR bump); fork (paid is a set of plugins implementing EPs);</p>
+<p>require network access from open source; require a specific model provider; put</p>
+<p>paid logic in the open ledger schema (namespaced `apex.*`/`gemui.*` events only —</p>
+<p>open source preserves and ignores).</p>
+<p>Open source may NOT: ship paid features behind license flags (a feature needing a</p>
+<p>license check lives in the paid repo, full stop); degrade without the paid version;</p>
+<p>depend on non-stdlib/non-MIT libraries.</p>
+<p>Data portability invariants (release gates, WA-COMMERCIAL §4):</p>
+<li>Session records: JSONL, one object per line, no proprietary fields</li>
+<p>  (`schema_version` + namespaced extensions allowed).</p>
+<li>Ledger + diff log: JSONL append-only, no binary encoding.</li>
+<li>Memory: markdown + YAML front matter. Wiki: static HTML, viewable without JS.</li>
+<li>`.agent/.enterprise/` (paid): open source EXCLUDES it from scans, never deletes it.</li>
+<li>`wa export --format=open-source` (paid side) produces a workspace the open-source</li>
+<p>  bootstrap reads with zero loss; the upgrade/downgrade fixtures (§5.3 of</p>
+<p>  WA-COMMERCIAL) block release on failure.</p>
+<h2>Version contract</h2>
+<p>Semver: MAJOR breaks session record / ledger schema / RouteDecision / any EP</p>
+<p>interface; MINOR adds EPs, backwards-compatible fields, profiles, rules; PATCH</p>
+<p>otherwise. `docs/compatibility.md` (ships P5′) declares framework↔Apex↔GemUi</p>
+<p>compatibility per release; 90-day paid migration policy on MAJOR bumps; upgrade and</p>
+<p>downgrade fixtures run on every release on both sides.</p>
+<h2>Session record format (the first shared contract)</h2>
+<p>`events.jsonl` + per-run metadata — schema defined in spec 13; the Python writer</p>
+<p>(open source) and any Java/TS reader (paid) MUST round-trip it byte-identically.</p>
+<p>Conformance test: write with the reference impl, read with a second parser,</p>
+<p>compare. EP-2/EP-4 conformance rides on this.</p>
+<h2>Gates (authored P1′, executed CI)</h2>
+<p>1. `extension-points-conformance`: every EP has interface + schema + ref-impl-or-</p>
+<p>   stub + conformance test; the job fails on any missing artifact.</p>
+<p>2. `no-paid-leakage`: `grep -rn &quot;enterprise|license|apex|gemui&quot; .agent/ tools/`</p>
+<p>   returns documentation references only — no code branches. Doc mentions in</p>
+<p>   specs/docs are allowed; `if licensed:`-style code is not.</p>
+<p>3. Both jobs live in `.github/workflows/ci.yml` (P1′) and block merge.</p>

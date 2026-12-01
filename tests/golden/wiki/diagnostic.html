@@ -1,0 +1,68 @@
+<!doctype html><meta charset=utf-8><title>DIAGNOSTIC-P0</title><style>body{font-family:system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;line-height:1.55}
+nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit}
+.search{width:100%;padding:.5rem;margin:1rem 0;font-size:1rem}
+.layer{margin-top:1.5rem;font-weight:700}code{background:#f4f4f4;padding:.1rem .3rem}
+</style><p><a href=index.html>← wiki</a> / Operations</p><h1>DIAGNOSTIC-P0 — state check before the WA-APS-001 / WA-COMMERCIAL-001 ingestion</h1>
+<p>Date: 2026-11-27. Method: file tools + GitHub Git Data API (no shell in session).</p>
+<p>Authority: `AGENTICPLATFORMSETUP-UPGRADE.md` (WA-APS-001) §4 Phase 0,</p>
+<p>`COMMERCIAL-ARCHITECTURE.md` (WA-COMMERCIAL-001).</p>
+<h2>1. What exists (verified)</h2>
+<li>P1–P5 built and pushed: commit `07ffd5b9` on `main` (repair commit on top of</li>
+<p>  `7223c9df`, which landed the P1–P5 build). 80 files: PLAN.md, 12 specs,</p>
+<p>  instructions/BUILD-STEPS.md, root contract files (AGENTS/CONTEXT/HANDOFF/README),</p>
+<p>  and the full `.agent/` tree (core, registry, profiles, contracts, behaviors,</p>
+<p>  factories + 18 templates, skills/index, benchmarks, config, logs incl. the</p>
+<p>  8-entry diff-log journal, state, runs).</p>
+<li>Verified file-for-file after the repair: recursive listing sizes match the</li>
+<p>  workspace; 11 raw-content fetches correct (root AGENTS/CONTEXT/HANDOFF,</p>
+<p>  .agent/VERSION, core/constitution, diff-log.jsonl, profiles/conceptualizer,</p>
+<p>  contracts/edit-protocol, .agent/README, templates registry, INCIDENTS).</p>
+<h2>2. What happened between builds (record, not blame)</h2>
+<p>1. The first push (`7223c9df`) rotated blob↔path assignments during hand-assembled</p>
+<p>   tree JSON: root files and ~20 framework files held neighboring files&#x27; content.</p>
+<p>   Caught by an external review of the repo; repaired in `07ffd5b9` by re-binding</p>
+<p>   every path to its verified blob (sizes unique per file) and re-posting PLAN.md</p>
+<p>   and root README.md from the workspace.</p>
+<p>2. A workspace **rewind** at 2026-11-27T01:08:47Z deleted the local `.agent/` tree,</p>
+<p>   root contract files, and the SDD ledger (`.superpowers/sdd/BUILD-STEPS/`).</p>
+<p>   Recovered from file-history: CONTEXT.md (4057 B, sha-verified), HANDOFF.md</p>
+<p>   (3144 B). The ledger is gone for good; the execution record is now</p>
+<p>   `logs/sessions/2026-11-26-p1-p5-build.md` + git history (`7223c9df`, `07ffd5b9`).</p>
+<p>3. Remaining local gaps after recovery: `.agent/` subtree and root AGENTS.md are</p>
+<p>   local-missing but correct on the remote; the remote is canonical until the next</p>
+<p>   sync.</p>
+<h2>3. Discrepancies vs WA-APS-001 §3.2 (target tree)</h2>
+<p>| Upgrade-doc item | State | Action |</p>
+<p>|---|---|---|</p>
+<p>| `tools/` (stdlib runtime) | missing | P6-alt (spec 15) |</p>
+<p>| `bootstrap.py` | missing | P6-alt |</p>
+<p>| `memory/` (working/episodic/semantic) | missing | P3-mem (spec 13) |</p>
+<p>| `ledger/events.jsonl` | missing (only `logs/diff-log.jsonl` exists) | P3-mem (spec 13) |</p>
+<p>| `prompts/` (graph, envelope, prefixes, constraints) | missing | P2′ (spec 13/15 scope note) |</p>
+<p>| `context/` (graph, manifest, shards) | `state/` holds the role | mapped: `state/` ≡ `context/` (ADR-0002) |</p>
+<p>| 3rd role (integrator) | missing — 2-role god-role (Flaw 4) | P2′ (spec 04 rev) |</p>
+<p>| Cascade router classifier tier | missing — rules+FUZZY only (2-tier) | P4′ (spec 10 rev) |</p>
+<p>| Loop detector | missing | P6-alt (spec 15) |</p>
+<p>| `build_wiki.py` at P5 | missing — wiki gate unmet | P5′ (spec 11 rev) |</p>
+<p>| spec-gap protocol | missing | P2′ (constitution + workflow) |</p>
+<p>| CI (`.github/workflows/`) | missing (Flaw 5) | P1′ |</p>
+<p>| `docs/adr/` | missing (Flaw 5) | P1′ |</p>
+<p>| `docs/extension-points.md` | missing | P1′ (WA-COMMERCIAL §8.1) |</p>
+<p>| `docs/compatibility.md` | missing | P5′ (WA-COMMERCIAL §8.1) |</p>
+<p>| LICENSE / CHANGELOG / CONTRIBUTING / .gitignore / tests/ / examples/ | missing | P1′ / P6-alt |</p>
+<p>| GemUi out-of-scope statement | missing (Flaw 6) | PLAN-2 §7 |</p>
+<p>| Empty-skill rationale (Flaw 7) | partial — skills/index only | PLAN-2 §7 |</p>
+<p>| `profiles/*.yaml` + `*.md` pairs | missing (gate: 3+3) | P2′ |</p>
+<p>| Root `AGENTS.md` as router | correct after repair (860 B pointer) | none |</p>
+<h2>4. Drifts found and fixed during this diagnostic</h2>
+<p>1. `instructions/BUILD-STEPS.md` said `.agent/FRAMEWORK.json`; the built tree has</p>
+<p>   `.agent/config/FRAMEWORK.json` — v2 build steps standardize on the built location.</p>
+<p>2. Lost SDD ledger → HANDOFF.md execution-record pointer now names the session</p>
+<p>   summary + commits instead.</p>
+<h2>5. Verdict</h2>
+<p>Phase 0 complete. The framework is P1–P5-complete and correct on `main`</p>
+<p>(`07ffd5b9`), but has no runtime, no CI, no memory/ledger tiers, no extension-point</p>
+<p>docs, and a 2-role god-role — exactly the seven flaws of WA-APS-001 §1. Proceed to</p>
+<p>the revised phase order (PLAN-2.md §3): P1′ → P3-mem → P2′ → P4′ → P5′ → P6-alt →</p>
+<p>P6 → P7. Gates are authored in this pass and execute when shell/CI is available</p>
+<p>(no shell in this session — recorded per verification.md).</p>

@@ -1,0 +1,42 @@
+npm notice run agenticplatformsetup@0.1.0 test
+npm notice run node node_modules/typescript/lib/tsc.js && node --test dist/tests/ts/canonical.test.js dist/tests/ts/router.test.js dist/tests/ts/loop-detector.test.js dist/tests/ts/rebuild.test.js
+✔ canonicalJson sorts keys recursively (1.844428ms)
+✔ canonicalJson uses compact separators (no whitespace) (0.203177ms)
+✔ canonicalLine adds exactly one trailing newline (0.151302ms)
+✔ arrays preserve order, objects get sorted (0.135625ms)
+✔ stagnation: 3 identical (sha,status) turns -> warning (1.819011ms)
+✔ stagnation: 2 identical turns are clear (3.35276ms)
+✔ failure_persistence: same signature 2x at tail -> warning (0.201198ms)
+✔ repetition: same tool+args 3x in 6-turn window -> warning (0.220833ms)
+✔ repetition: args differ -> no signal (legitimate iteration) (0.188021ms)
+✔ intent_gap: strong phrase + same action pair -> halt (Python parity) (0.160208ms)
+✔ intent_gap: pair followed by a different action -> warning (0.170417ms)
+✔ intent_gap: two consecutive -> halt (0.159583ms)
+✔ intent_gap: weak fillers do not count (0.173958ms)
+✔ worst: halt > warning > clear (0.303333ms)
+✔ empty turns -> no signals (0.139219ms)
+✔ gate 12: 10 fixtures, 8 loop / 2 clear, precision >= 0.8 (11.908177ms)
+✔ fold: empty events -> empty state (2.493125ms)
+✔ fold: counts events per run and per type (0.217917ms)
+✔ fold: seq gap -> corruption error (never skip) (0.363594ms)
+✔ fold: deterministic — same events, same state, always (0.178281ms)
+✔ gate 13: 5 fixtures byte-identical, 5 consecutive runs (9.466979ms)
+✔ rule tier: skill queries -> DIRECT at confidence 1.0 (1.553594ms)
+✔ rule tier: .md paths -> STAIR (0.133281ms)
+✔ rule tier: relational words -> GRAPH (0.220729ms)
+✔ classifier tier: two domain signals reach the floor (0.225521ms)
+✔ fuzzy tier: no signals -> ambiguous (0.205052ms)
+✔ fuzzy tier: best-overlap entry becomes the target (0.142709ms)
+✔ classifier tier: below-floor query stays fuzzy (0.127865ms)
+✔ pyFloat renders integral floats Python-style (0.131406ms)
+✔ distributionJson matches golden byte-for-byte (1.572708ms)
+✔ distributionJson zero-total does not emit NaN (0.27026ms)
+✔ distributionJson key order is sorted (canonical) (1.262969ms)
+ℹ tests 32
+ℹ suites 0
+ℹ pass 32
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 172.046875

@@ -1,0 +1,60 @@
+<!doctype html><meta charset=utf-8><title>Python stdlib runtime</title><style>body{font-family:system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;line-height:1.55}
+nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit}
+.search{width:100%;padding:.5rem;margin:1rem 0;font-size:1rem}
+.layer{margin-top:1.5rem;font-weight:700}code{background:#f4f4f4;padding:.1rem .3rem}
+</style><p><a href=index.html>← wiki</a> / Specs</p><h1>Spec 15 — Python stdlib runtime (P6-alt) and loop detection</h1>
+<p>Fixes WA-APS-001 Flaw 1 (P6 shell dependency) and Flaw 2 (wiki gate on P6), adds</p>
+<p>Addition 1 (cascade router) and Addition 2 (loop detection). Everything here is</p>
+<p>Python 3.11+ **stdlib only** — zero pip, zero network — and runs under the current</p>
+<p>harness. The TypeScript runtime (spec 09) becomes a byte-identical migration, not a</p>
+<p>prerequisite. Same JSON schemas as specs 10/13; same output on fixtures.</p>
+<h2>Components</h2>
+<p>| File | Role | Source addition |</p>
+<p>|---|---|---|</p>
+<p>| `bootstrap.py` | drop-in entry: install-check, seed validation (CONTEXT.md ↔ tree), wiki build, readiness print | Flaw 1 |</p>
+<p>| `tools/router.py` | cascade router: rules (conf 1.0) → keyword classifier (weighted score) → FUZZY (&lt; 0.6); emits typed `RouteDecision`; logs `router_ambiguous` | Addition 1 |</p>
+<p>| `tools/hydrator.py` | deterministic context assembly: prefix + files + sidecars + working memory + episodic-if-requested; 0 tokens | Addition 1 |</p>
+<p>| `tools/rebuild.py` | ledger → state rebuild (spec 13) + diff-log replay (specs/03) | Addition 4 |</p>
+<p>| `tools/loop_detector.py` | 4 signals, every turn (below) | Addition 2 |</p>
+<p>| `tools/build_wiki.py` | manifest-driven static HTML wiki + llms.txt (spec 11); stdlib template | Flaw 2 |</p>
+<p>| `tools/sidecars.py` | sidecar sync + `--check` (spec 11) | invariant 8 |</p>
+<p>| `tools/verify.py` | full acceptance script (PLAN-2 §6 items 1–15) | Flaw 5 |</p>
+<h2>Cascade router (refines spec 10)</h2>
+<p>Tier 1 rules — exact match on known-skill / named-anchor / section-heading /</p>
+<p>relational; confidence 1.0. Tier 2 classifier — a keyword-weighted scoring function</p>
+<p>in `router.py` (NOT an LLM; deterministic); confidence = weighted score. Tier 3</p>
+<p>FUZZY — only when confidence &lt; 0.6 (default); last-resort rule + `router_ambiguous`</p>
+<p>ledger event carrying the query and chosen fallback. The LLM never routes</p>
+<p>(invariant 3; research: deterministic + cheap classifier covers ~95%).</p>
+<h2>Loop detector (runs every turn; integrator owns the response)</h2>
+<p>| Signal | Trigger | Result |</p>
+<p>|---|---|---|</p>
+<p>| state stagnation | same tree sha + same status for N ≥ 3 turns | warning |</p>
+<p>| failure persistence | same failure signature N ≥ 2 turns | warning |</p>
+<p>| action repetition | same tool + same args × 3 in a 6-turn window | warning |</p>
+<p>| intent-action gap | strong metacognitive phrase (&quot;wait&quot;, &quot;let me try differently&quot;, &quot;this is getting complex&quot;, &quot;I think I see the issue&quot;, &quot;let me simplify&quot;) followed by the same action; weak fillers (&quot;hmm&quot;, &quot;but&quot;, &quot;however&quot;) don&#x27;t count | warning; 2 in a row → halt |</p>
+<p>`warning` → integrator logs to the ledger. `halt` → session stops, human notified</p>
+<p>(invariant 7). Detector state lives in the session log; it is deterministic and</p>
+<p>testable.</p>
+<h2>Hard invariants implemented here (PLAN-2 §4)</h2>
+<li>verifier enforces no-suppression (invariant 1): greps for `# noqa`,</li>
+<p>  `# type: ignore`, skipped checks, threshold lowering — any hit fails.</p>
+<li>executor allowlist (EP-8 reference impl): explicit tool allowlist, no shell</li>
+<p>  escape, real exit codes (invariant 2).</p>
+<li>hydrator rejects requests without a typed `RouteDecision` (invariant 3).</li>
+<h2>Fixtures and gates (authored P5′/P6-alt, executed when shell/CI available)</h2>
+<p>1. Routing: 50 queries in `tests/fixtures/routing/` — rules ≥60%, classifier ≥30%</p>
+<p>   of remainder, FUZZY &lt;10%; every FUZZY logged.</p>
+<p>2. Loop: 10 fixture sessions in `tests/fixtures/loops/` — 8 loops detected, 2</p>
+<p>   legitimate iterations pass; precision ≥ 0.8.</p>
+<p>3. Rebuild: 5 fixtures — byte-identical state from `events.jsonl`; delete</p>
+<p>   `memory/working/` → rebuild restores it.</p>
+<p>4. Bootstrap: clean-dir copy → `python .agent/bootstrap.py` exits 0, seed valid.</p>
+<p>5. Wiki: `build_wiki.py --check` exits 0, byte-identical output ×2.</p>
+<p>6. Examples: 3 worked examples in `examples/` run end-to-end via bootstrap.</p>
+<p>7. Upgrade/downgrade fixtures (WA-COMMERCIAL §5.3): both directions lossless.</p>
+<h2>Deferred-until-shell note</h2>
+<p>All commands above are authored in P5′/P6-alt with their gates written as</p>
+<p>executable checks; per `.agent/contracts/verification.md`, until a shell/CI run</p>
+<p>happens each gate is recorded as AUTHORED-NOT-RUN — never claimed passing</p>
+<p>(constitution rule 5).</p>

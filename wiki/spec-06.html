@@ -1,0 +1,61 @@
+<!doctype html><meta charset=utf-8><title>Observation and recovery</title><style>body{font-family:system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;line-height:1.55}
+nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit}
+.search{width:100%;padding:.5rem;margin:1rem 0;font-size:1rem}
+.layer{margin-top:1.5rem;font-weight:700}code{background:#f4f4f4;padding:.1rem .3rem}
+</style><p><a href=index.html>← wiki</a> / Specs</p><h1>Spec 06 — Observation contract and error recovery contract</h1>
+<p>Source: agent-harness-construction. These two contracts make tool results and failures</p>
+<p>actionable instead of opaque — the biggest lever on completion rate.</p>
+<h2>Observation contract</h2>
+<p>Every tool response the framework produces (scripts, validators, workflow outputs)</p>
+<p>reports four fields:</p>
+<p>| Field | Content |</p>
+<p>|---|---|</p>
+<p>| `status` | `success` \| `warning` \| `error` |</p>
+<p>| `summary` | one line: what happened |</p>
+<p>| `next_actions` | 1–3 concrete follow-ups (command or file to touch next) |</p>
+<p>| `artifacts` | paths / IDs produced or touched |</p>
+<p>Example (validator output):</p>
+<pre>
+status: error
+summary: 2 of 31 files exceed 200-line cap
+next_actions: run src/cli/check-lines.ts after splitting specs/03; re-run registry validation
+artifacts: .agent/logs/builds/2026-01-01-linecheck.log
+</pre>
+<p>Harness-native tools (edit_file, apply_patch, ...) already return structured results;</p>
+<p>the contract binds anything the framework itself executes or documents as a step.</p>
+<p>Anti-pattern (banned): output that says what happened but not what to do next.</p>
+<h2>Error recovery contract</h2>
+<p>Every error path in framework code and runbooks defines:</p>
+<p>1. **root cause hint** — the 1–2 most likely causes, checked in order;</p>
+<p>2. **safe retry** — the one corrected retry that is allowed (with what input change);</p>
+<p>3. **stop condition** — when to stop retrying and escalate.</p>
+<p>Example (edit protocol failure):</p>
+<pre>
+root cause hint: anchor drifted (whitespace/indentation) or file changed since last read
+safe retry: re-read the file, rebuild the diff against current content, retry once
+stop condition: second failure → stage 04 reports; rebuild from diff log if tree corrupted
+</pre>
+<p>This shape is mandatory in: runbooks (behaviors/workflows/), validator outputs, and the</p>
+<p>recovery column of spec tables. An error message without next_actions is a bug.</p>
+<h2>Context budget contract (contracts/context-budget.md)</h2>
+<p>1. Always loaded: constitution + active profile only. Everything else loads on demand</p>
+<p>   via contracts/README and the CONTEXT.md index.</p>
+<p>2. References over inlining: point at files; never paste long documents into prompts.</p>
+<p>3. Compact at stage boundaries, not arbitrary token thresholds: stage transitions are</p>
+<p>   the natural compaction points — archive the stage&#x27;s session-log tail to logs/, write</p>
+<p>   a summary, snapshot state; the next stage loads the summary, never the raw log</p>
+<p>   (Claude SDK PreCompact/PostCompact pattern).</p>
+<p>4. One registry, one index, one log — context duplicates forbidden (spec 01 invariants).</p>
+<h2>Tool granularity (for the P6 script layer)</h2>
+<li>Micro-tools for high-risk operations (delete, rebuild-overwrite, secret touch).</li>
+<li>Medium tools for the common read/edit/search/journal loop.</li>
+<li>No catch-all tool; no macro-tool unless round-trip overhead is measured to dominate.</li>
+<li>Stable, explicit names; narrow schema-first inputs; deterministic output shapes</li>
+<p>  (the observation contract above).</p>
+<h2>Hook registry and permission order (Claude Agent SDK pattern, P6)</h2>
+<p>Checked in order at the tool boundary: 1. PreToolUse hooks (edit-protocol check before</p>
+<p>any mutation; veto with reason) → 2. deny rules (hard-blocked tools/paths) → 3. ask</p>
+<p>rules (APPROVAL gate, runs/&lt;task&gt;/gate.json) → 4. permission mode (config/routing.json)</p>
+<p>→ 5. allow rules. PostToolUse audits; Stop hook flushes run state. Hooks are TS</p>
+<p>callbacks in a registry file; a tripped guardrail (spec 09) halts the run with an</p>
+<p>ESCALATION. Hard denies live outside the callback so they survive a buggy core.</p>

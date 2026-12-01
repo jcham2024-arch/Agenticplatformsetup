@@ -1,0 +1,64 @@
+<!doctype html><meta charset=utf-8><title>Documentation system</title><style>body{font-family:system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;line-height:1.55}
+nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit}
+.search{width:100%;padding:.5rem;margin:1rem 0;font-size:1rem}
+.layer{margin-top:1.5rem;font-weight:700}code{background:#f4f4f4;padding:.1rem .3rem}
+</style><p><a href=index.html>← wiki</a> / Specs</p><h1>Spec 11 — Documentation system (sidecars, lean code, wiki)</h1>
+<p>Three related rules: code stays lean, context lives in sidecars, humans get a wiki.</p>
+<h2>Lean code + sidecar docs</h2>
+<li>Code files carry minimal comments: one-line &quot;why&quot; where the code cannot show it,</li>
+<p>  plus traps. No narrative comments, no history, no TODO essays. Target: code reads</p>
+<p>  in one pass.</p>
+<li>Every `src/**/*.ts` file gets a sidecar `src/**/&lt;name&gt;.md` (same name, .md</li>
+<p>  extension) once it exceeds ~40 lines or makes a non-obvious decision. Sidecar holds:</p>
+<p>  purpose, design rationale (which spec/decision it implements), invariants it</p>
+<p>  enforces, edge cases, pointers to related sidecars. ≤200 lines like everything else.</p>
+<li>The sidecar is the authority for &quot;why&quot;; the code is the authority for &quot;what&quot;. When</li>
+<p>  they disagree, both are wrong — fix the code and the sidecar in the same change.</p>
+<li>Edit protocol tie-in (spec 02): a code change and its sidecar update land in the</li>
+<p>  same change set; a code-only diff that changes behavior is incomplete.</p>
+<li>Enforcement (required — no public precedent exists for same-name sidecars, and</li>
+<p>  unenforced conventions decay): a check requires a sidecar for every `src/**/*.ts`</p>
+<p>  over ~40 lines, and the diff log must show the sidecar entry in the same change set</p>
+<p>  as the code.</p>
+<li>CONTEXT.md indexes sidecars like any file (&quot;not listed = not authority&quot; applies).</li>
+<li>Markdown contract files (core/, contracts/, behaviors/) do NOT get sidecars — they</li>
+<p>  ARE documentation; spec references serve as their cross-links.</p>
+<h2>Why sidecars (rationale)</h2>
+<p>Comments rot and bloat reads; separate docs drift. An adjacent same-name sidecar keeps</p>
+<p>the 1:1 mapping visible in listings and diffs, leaves code token-lean (the agent loads</p>
+<p>code without commentary weight, and loads the sidecar only when it needs the why),</p>
+<p>and gives the wiki a clean source. Borrowed from the user requirement and Apex&#x27;s</p>
+<p>documentation discipline (CONTEXT.md §2 index + split parts), simplified to a</p>
+<p>same-directory convention.</p>
+<h2>Human-facing wiki (workspace root `wiki/`)</h2>
+<li>`wiki/` = generated HTML from the framework&#x27;s markdown (specs/, core/, contracts/,</li>
+<p>  behaviors/, profiles/, PLAN.md). Human-facing: project owners read this, not the</p>
+<p>  tree.</p>
+<li>One generator only (Alpha had two — cut): **`tools/build_wiki.py`, stdlib-only,</li>
+<p>  lands at P5′** (WA-APS-001 Flaw 2 fix — the wiki gate no longer waits for P6);</p>
+<p>  the TypeScript `src/cli/build-wiki.ts` (P6) is a performance rewrite of the same</p>
+<p>  contract, not a new capability. Manifest-driven, no auto-discovery: the docs</p>
+<p>  manifest lists `{layer, id, title, src, page, summary?}` — manifest order is nav</p>
+<p>  order. Output: `wiki/index.html` (nav grouped by layer, client-side search over</p>
+<p>  `wiki/search.json`, matched pages fetched on demand) + one page per source doc,</p>
+<p>  breadcrumbs, build-time link check (broken internal link = build failure). Single</p>
+<p>  self-contained CSS block, no external assets, no JS framework. Staleness guard:</p>
+<p>  sha per source doc; only changed pages rebuild. Never an 18 MB single file.</p>
+<li>Regenerable and never hand-edited (constitution rule 12). Tracked in git (P6) so</li>
+<p>  humans get docs without the toolchain; a stale wiki is a build artifact problem,</p>
+<p>  not a docs problem — regenerate, never patch HTML by hand.</p>
+<li>Wiki nav follows the layer model (spec 01): Plan → Specs → Core → Contracts →</li>
+<p>  Behaviors → Factories → Operations (logs/benchmarks).</p>
+<li>Size guardrail: if `wiki/` exceeds ~20 MB (Alpha&#x27;s single-file wiki), switch to</li>
+<p>  paginated output; the generator must keep pages independent.</p>
+<li>Agent-facing twin: the same manifest emits `wiki/llms.txt` (curated, context-sized</li>
+<p>  index: H1 title, blockquote summary, H2 sections of `[name](path): notes`) and</p>
+<p>  `wiki/llms-full.txt` (all pages concatenated), per the llmstxt.org convention —</p>
+<p>  the agent-side entry point that complements the human HTML.</p>
+<h2>What is NOT here</h2>
+<li>No JSON/YAML mirror docs (Alpha&#x27;s prompt-graph.json + .yaml sync tooling — cut; the</li>
+<p>  JSON is generated, the markdown is the source).</p>
+<li>No 18 MB single-file wiki, no multi-page generator with search-index assets (Alpha</li>
+<p>  had both — one lean generator).</p>
+<li>No doc-lint tooling beyond the existing checks (200-line gate, CONTEXT.md</li>
+<p>  completeness, link check in build-wiki).</p>

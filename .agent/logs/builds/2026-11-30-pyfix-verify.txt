@@ -1,0 +1,12 @@
+verify — acceptance script (PLAN-2 §6) + fixtures
+[PASS] 200-line cap: all files <=200
+[PASS] JSON schema_version: all present
+[PASS] no-paid-leakage: clean
+[PASS] seed files: present
+[PASS] gate 10: build_wiki --check: --check ok: two consecutive builds identical
+[PASS] invariant 8: sidecars --check: --check ok: no src/ yet (TS runtime is P6; convention armed)
+[PASS] gate 13: rebuild --from-events: }
+[PASS] gate: bootstrap validation: Workspace ready. Read .agent/core/agent.md, then your profile in .agent/profiles/ (conceptualizer, taskmaster, integrator).
+[PASS] gate 11: routing fixtures: GATE 11: PASS
+[DEFERRED] gates 12-15 loop/rebuild/export/examples — TS-side PASS; run: node dist/src/cli.js verify
+0 failure(s)

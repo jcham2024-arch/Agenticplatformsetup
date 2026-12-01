@@ -1,0 +1,53 @@
+<!doctype html><meta charset=utf-8><title>Logging and benchmarks</title><style>body{font-family:system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;line-height:1.55}
+nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit}
+.search{width:100%;padding:.5rem;margin:1rem 0;font-size:1rem}
+.layer{margin-top:1.5rem;font-weight:700}code{background:#f4f4f4;padding:.1rem .3rem}
+</style><p><a href=index.html>← wiki</a> / Specs</p><h1>Spec 07 — Logging discipline and benchmarks</h1>
+<p>Apex logging convention (user requirement) ported to this framework. Logs are</p>
+<p>append-only, tracked in git (P6), and indexed in CONTEXT.md.</p>
+<h2>logs/ layout</h2>
+<p>| Path | Content | Format |</p>
+<p>|---|---|---|</p>
+<p>| `logs/diff-log.jsonl` | every file mutation | JSONL, schema in specs/03 |</p>
+<p>| `logs/journal.md` | work / error / lesson / decision entries (stage 03 + 04) | dated entries, one kind per entry |</p>
+<p>| `logs/sessions/YYYY-MM-DD-&lt;slug&gt;.md` | one summary per session | format below |</p>
+<p>| `logs/builds/YYYY-MM-DD/` | raw check/build output per session | named files, e.g. `linecheck.log` |</p>
+<p>| `logs/ci-runs.md` | CI/remote runs | table below |</p>
+<p>| `logs/INCIDENTS.md` | notable failures | format below |</p>
+<h2>Formats</h2>
+<h3>session summary (`logs/sessions/`)</h3>
+<pre>
+# YYYY-MM-DD &lt;slug&gt;
+Objective:
+Found:
+Changed: numbered, typed like `fix(S3.1): &lt;what&gt;`
+Verified: &lt;command&gt; → &lt;exact exit code&gt;, log path
+Open items:
+</pre>
+<h3>ci-runs.md</h3>
+<p>`| run# | date | branch | sha | result |` — one row per CI run; result is</p>
+<p>success/failure, never &quot;ok&quot;.</p>
+<h3>INCIDENTS.md</h3>
+<p>One entry per notable failure: `failure / root cause / fix / derived rule`.</p>
+<p>The derived rule is the reusable lesson; a rule born from an incident lands in</p>
+<p>contracts/ or core/constitution.md in the same session, referenced from the incident entry.</p>
+<h3>journal.md (knowledge log, from Alpha)</h3>
+<p>Stage 03 appends `work:` and `error:` entries; stage 04 appends `lesson:` and</p>
+<p>`decision:` entries. Stage 01 starts by searching the journal — planning reuses prior</p>
+<p>lessons instead of rediscovering them.</p>
+<h2>Verification protocol (stage 04)</h2>
+<li>Never claim a check passed from memory. Report the exact command and exit code.</li>
+<li>Every claim of done/green carries: command, exit code, log path.</li>
+<li>A check not run is a check that failed (constitution rule 3).</li>
+<h2>benchmarks/</h2>
+<p>`benchmarks/README.md` defines, `metrics.jsonl` records (one object per task):</p>
+<p>| Metric | Definition |</p>
+<p>|---|---|</p>
+<p>| completion rate | tasks completed without escalation / tasks attempted |</p>
+<p>| retries per task | re-issued failed actions per completed task |</p>
+<p>| pass@1 / pass@3 | first-attempt and within-3-attempts success on repeated task types |</p>
+<p>| cost per successful task | tokens or runs per success (recorded when measurable) |</p>
+<p>| apply success rate | successful edits / edit attempts (edit protocol) |</p>
+<p>| lazy-edit rate | edits that silently no-op / edits attempted |</p>
+<p>Benchmarks exist to drive decisions (add a role, change an edit format, retire a rule).</p>
+<p>A metric nobody acts on gets dropped — keep the log lean, like the diff log.</p>

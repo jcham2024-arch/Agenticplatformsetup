@@ -1,0 +1,25 @@
+npm notice run agenticplatformsetup@0.1.0 test
+npm notice run node node_modules/typescript/lib/tsc.js && node --test dist/tests/ts/canonical.test.js dist/tests/ts/router.test.js
+✔ canonicalJson sorts keys recursively (1.378073ms)
+✔ canonicalJson uses compact separators (no whitespace) (0.192605ms)
+✔ canonicalLine adds exactly one trailing newline (0.154635ms)
+✔ arrays preserve order, objects get sorted (0.143854ms)
+✔ rule tier: skill queries -> DIRECT at confidence 1.0 (1.589115ms)
+✔ rule tier: .md paths -> STAIR (0.139844ms)
+✔ rule tier: relational words -> GRAPH (0.205625ms)
+✔ classifier tier: two domain signals reach the floor (0.22ms)
+✔ fuzzy tier: no signals -> ambiguous (0.230729ms)
+✔ fuzzy tier: best-overlap entry becomes the target (0.146562ms)
+✔ classifier tier: below-floor query stays fuzzy (0.14224ms)
+✔ pyFloat renders integral floats Python-style (0.139791ms)
+✔ distributionJson matches golden byte-for-byte (1.016094ms)
+✔ distributionJson zero-total does not emit NaN (0.312708ms)
+✔ distributionJson key order is sorted (canonical) (1.253594ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 148.803333

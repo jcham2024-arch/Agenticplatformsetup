@@ -1,0 +1,121 @@
+npm notice run agenticplatformsetup@0.1.0 test
+npm notice run node node_modules/typescript/lib/tsc.js && node --test dist/tests/ts/canonical.test.js dist/tests/ts/router.test.js dist/tests/ts/loop-detector.test.js dist/tests/ts/rebuild.test.js dist/tests/ts/hydrator.test.js dist/tests/ts/wiki.test.js dist/tests/ts/sidecars.test.js dist/tests/ts/bootstrap.test.js dist/tests/ts/verify.test.js
+✔ bootstrap validates the real seed and prints the readiness line (79.107552ms)
+✔ bootstrap header carries the VERSION (24.514948ms)
+✔ canonicalJson sorts keys recursively (2.164531ms)
+✔ canonicalJson uses compact separators (no whitespace) (0.2175ms)
+✔ canonicalLine adds exactly one trailing newline (0.159375ms)
+✔ arrays preserve order, objects get sorted (0.149531ms)
+✔ refuses a decision-less request (invariant 3) (2.311302ms)
+✔ unknown constraint key fails loudly (0.601979ms)
+✔ assembles named files in order, skips missing (6.335ms)
+✔ envelope head matches the prompts/envelope contract (1.519584ms)
+✔ over-ceiling bundle truncates at file boundaries with a notice (4.013125ms)
+✔ deterministic: same inputs, same bundle text, always (1.635104ms)
+✔ stagnation: 3 identical (sha,status) turns -> warning (2.097865ms)
+✔ stagnation: 2 identical turns are clear (1.635729ms)
+✔ failure_persistence: same signature 2x at tail -> warning (0.172396ms)
+✔ repetition: same tool+args 3x in 6-turn window -> warning (1.539896ms)
+✔ repetition: args differ -> no signal (legitimate iteration) (0.204896ms)
+✔ intent_gap: strong phrase + same action pair -> halt (Python parity) (0.165469ms)
+✔ intent_gap: pair followed by a different action -> warning (0.178281ms)
+✔ intent_gap: two consecutive -> halt (0.165104ms)
+✔ intent_gap: weak fillers do not count (0.214896ms)
+✔ worst: halt > warning > clear (0.299166ms)
+✔ empty turns -> no signals (0.152344ms)
+✔ gate 12: 10 fixtures, 8 loop / 2 clear, precision >= 0.8 (20.253385ms)
+✔ fold: empty events -> empty state (2.489167ms)
+✔ fold: counts events per run and per type (0.217031ms)
+✔ fold: seq gap -> corruption error (never skip) (0.364479ms)
+✔ fold: deterministic — same events, same state, always (0.189688ms)
+✔ gate 13: 5 fixtures byte-identical, 5 consecutive runs (17.810833ms)
+✔ rule tier: skill queries -> DIRECT at confidence 1.0 (1.925313ms)
+✔ rule tier: .md paths -> STAIR (0.156823ms)
+✔ rule tier: relational words -> GRAPH (0.24875ms)
+✔ classifier tier: two domain signals reach the floor (0.254948ms)
+✔ fuzzy tier: no signals -> ambiguous (2.82625ms)
+✔ fuzzy tier: best-overlap entry becomes the target (0.154218ms)
+✔ classifier tier: below-floor query stays fuzzy (0.149375ms)
+✔ pyFloat renders integral floats Python-style (0.146875ms)
+✔ distributionJson matches golden byte-for-byte (2.939844ms)
+✔ distributionJson zero-total does not emit NaN (0.320156ms)
+✔ distributionJson key order is sorted (canonical) (1.871615ms)
+✖ ts file over 40 lines without sidecar is a violation (21.720938ms)
+✔ ts file with an adjacent .md sidecar passes (0.757604ms)
+✖ verify on the real repo: 0 failures, exit 0 (158.854115ms)
+✔ verify reports every gate it ran (155.89474ms)
+✔ gate 10: two consecutive builds byte-identical (49.750937ms)
+✖ llms.txt lists every manifest doc (15.284844ms)
+✔ broken manifest src = build failure (1.058854ms)
+ℹ tests 47
+ℹ suites 0
+ℹ pass 44
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 618.137083
+
+✖ failing tests:
+
+test at dist/tests/ts/sidecars.test.js:11:1
+✖ ts file over 40 lines without sidecar is a violation (21.720938ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   'src/big.ts',
+  +   'src/small.ts'
+  -   'big.ts',
+  -   'small.ts'
+    ]
+  
+      at TestContext.<anonymous> (file:///storage/emulated/0/AGENT/dist/tests/ts/sidecars.test.js:19:16)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'src/big.ts', 'src/small.ts' ],
+    expected: [ 'big.ts', 'small.ts' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at dist/tests/ts/verify.test.js:17:1
+✖ verify on the real repo: 0 failures, exit 0 (158.854115ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /^0 failure\(s\)$/. Input:
+  
+  '2 failure(s)'
+  
+      at TestContext.<anonymous> (file:///storage/emulated/0/AGENT/dist/tests/ts/verify.test.js:19:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '2 failure(s)',
+    expected: /^0 failure\(s\)$/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at dist/tests/ts/wiki.test.js:32:1
+✖ llms.txt lists every manifest doc (15.284844ms)
+  AssertionError [ERR_ASSERTION]: PLAN — Base Agent Factory
+      at TestContext.<anonymous> (file:///storage/emulated/0/AGENT/dist/tests/ts/wiki.test.js:37:16)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

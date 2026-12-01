@@ -1,0 +1,48 @@
+<!doctype html><meta charset=utf-8><title>Edit protocol</title><style>body{font-family:system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;line-height:1.55}
+nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit}
+.search{width:100%;padding:.5rem;margin:1rem 0;font-size:1rem}
+.layer{margin-top:1.5rem;font-weight:700}code{background:#f4f4f4;padding:.1rem .3rem}
+</style><p><a href=index.html>← wiki</a> / Specs</p><h1>Spec 02 — Edit protocol (diffs and appends only)</h1>
+<p>User scope rule: **all edits to existing files happen only as diffs or appends.**</p>
+<p>This spec defines the formats, when each applies, failure modes, and recovery.</p>
+<h2>Rules</h2>
+<p>1. **New files**: create freely (`op=add`), still journaled.</p>
+<p>2. **Existing files — default: targeted replace.** Unique anchor replace</p>
+<p>   (`old_string`/`new_string` semantics) or unified diff (`apply_patch`). Anchor must</p>
+<p>   match exactly one location; ambiguous match = failed edit, expand context and retry.</p>
+<p>3. **Existing files — appends** for journals, logs, changelogs, and any file designed</p>
+<p>   as append-only. Never insert into or rewrite an append-only file.</p>
+<p>4. **Whole-file rewrite** allowed only when the file is new OR under ~300 tokens, and</p>
+<p>   only via a diff-log entry (`op=replace`). Rationale: anchor overhead exceeds content</p>
+<p>   for tiny files; large rewrites risk truncation corruption (Aider evidence: whole-file</p>
+<p>   applies always but cost scales with size and tail truncation is silent).</p>
+<p>5. **No bash/sed/heredoc editing** of workspace files. Edits go through the harness file</p>
+<p>   tools (`edit_file`, `multi_edit`, `apply_patch`), which enforce matching and report</p>
+<p>   failure instead of corrupting.</p>
+<p>6. **Every mutation gets a diff-log entry** (see [03-diff-log-and-rebuild.md](03-diff-log-and-rebuild.md))</p>
+<p>   in the same change, appended to `.agent/logs/diff-log.jsonl`.</p>
+<h2>Format guidance (evidence)</h2>
+<li>Unique-anchor replace (search/replace) is the default: strongest on larger models;</li>
+<p>  fails loudly on non-unique anchors (OpenHands `str_replace_editor`, Claude Code Edit).</p>
+<li>Unified diff is the alternative for multi-file or many-hunk changes; harness should</li>
+<p>  apply hunks flexibly (ignore `@@` line numbers, tolerate indentation drift, split</p>
+<p>  hunks) — Aider measured 9x fewer edit errors with flexible application.</p>
+<li>A lint/sanity check immediately after edit + re-view of the edited region is the</li>
+<p>  SWE-agent lesson (range-edit + immediate feedback = 18.0% vs 10.3% SWE-bench Lite).</p>
+<h2>Failure handling</h2>
+<p>| Failure | Response |</p>
+<p>|---|---|</p>
+<p>| Anchor not found | Re-read file; fix anchor (whitespace/indentation drift); retry once with expanded context. |</p>
+<p>| Anchor matches multiple | Expand context until unique; never use replace-all blindly. |</p>
+<p>| Patch hunk fails to apply | Re-read current file; rebuild the diff against current content; never re-run unchanged. |</p>
+<p>| Edit tool unavailable/read-only workspace | Stop and report; never work around via shell, run-as, or another tool. |</p>
+<p>| Post-edit sanity check fails | Revert via diff-log rebuild (03 §Rebuild), then re-apply corrected diff. |</p>
+<h2>Enforcement</h2>
+<p>Markdown rules are advisory; enforcement lands at the tool boundary (P6 hooks/scripts</p>
+<p>that verify each mutation produced a diff-log entry). Until then: stage 04 verify step</p>
+<p>checks that every file touched this session has a journal entry.</p>
+<h2>Metrics to collect (benchmarks/)</h2>
+<li>apply success rate (successful edits / edit attempts)</li>
+<li>lazy-edit rate (edits that silently no-op)</li>
+<li>retries per successful edit</li>
+<li>token cost per edit operation</li>

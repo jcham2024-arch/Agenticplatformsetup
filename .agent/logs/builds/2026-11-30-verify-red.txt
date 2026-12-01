@@ -1,0 +1,8 @@
+npm notice run agenticplatformsetup@0.1.0 test
+npm notice run node node_modules/typescript/lib/tsc.js && node --test dist/tests/ts/canonical.test.js dist/tests/ts/router.test.js dist/tests/ts/loop-detector.test.js dist/tests/ts/rebuild.test.js dist/tests/ts/hydrator.test.js
+tests/ts/bootstrap.test.ts(9,30): error TS2307: Cannot find module '../../src/bootstrap.js' or its corresponding type declarations.
+tests/ts/sidecars.test.ts(10,22): error TS2307: Cannot find module '../../src/sidecars.js' or its corresponding type declarations.
+tests/ts/sidecars.test.ts(21,34): error TS7006: Parameter 'v' implicitly has an 'any' type.
+tests/ts/sidecars.test.ts(23,33): error TS7006: Parameter 'v' implicitly has an 'any' type.
+tests/ts/verify.test.ts(9,27): error TS2307: Cannot find module '../../src/verify.js' or its corresponding type declarations.
+tests/ts/wiki.test.ts(9,27): error TS2307: Cannot find module '../../src/wiki.js' or its corresponding type declarations.

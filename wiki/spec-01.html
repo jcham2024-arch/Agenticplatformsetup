@@ -1,0 +1,116 @@
+<!doctype html><meta charset=utf-8><title>Framework structure</title><style>body{font-family:system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;line-height:1.55}
+nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit}
+.search{width:100%;padding:.5rem;margin:1rem 0;font-size:1rem}
+.layer{margin-top:1.5rem;font-weight:700}code{background:#f4f4f4;padding:.1rem .3rem}
+</style><p><a href=index.html>← wiki</a> / Specs</p><h1>Spec 01 — `.agent/` framework structure</h1>
+<p>Defines every directory and file the framework ships with, its purpose, and where the</p>
+<p>design came from. Target tree in [PLAN.md §5](../PLAN.md). Rule: a directory exists only</p>
+<p>if something real lives in it — no stubs.</p>
+<h2>Top-level contract files</h2>
+<p>| File | Purpose | Source |</p>
+<p>|---|---|---|</p>
+<p>| `AGENTS.md` (root) | Cross-tool pointer contract: read agent.md, then constitution, then profile. &lt;40 lines. | AGENTS.md standard (agents.md); Alpha root AGENTS.md |</p>
+<p>| `.agent/core/agent.md` | Runtime contract: environment facts, stage loop, directory map, live vs deferred commands. | Alpha `.agent/agent.md` (trimmed) |</p>
+<p>| `.agent/core/constitution.md` | Hard rules, always loaded, ≤200 lines. | Alpha constitution.md + Apex AGENT_RULES |</p>
+<p>| `.agent/core/protocol.md` | conceptualizer ↔ taskmaster message DTOs. | Alpha `.agent/profiles/protocol.md` (promoted into core/ — it is load-bearing) |</p>
+<p>| `.agent/README.md`, `VERSION` | Orientation + version. | Both ancestors |</p>
+<p>| `.agent/src/` (P6) | TypeScript domain model, repositories, services, CLI. | PoEAA layering (new) |</p>
+<h2>Directories</h2>
+<h3>registry/ — one registry, one ladder</h3>
+<p>`agents.json`: the only agent registry. Entries use the TS-systems descriptor shape</p>
+<p>(id, name, instructions pointer, model tier, tools, disallowedTools, mcp, maxTurns,</p>
+<p>memory — [09-ts-runtime-design.md](09-ts-runtime-design.md)). `models.json`: tier ladder</p>
+<p>with placeholders; `model` is a tier string resolved through it (provider-agnostic).</p>
+<p>*Improvement:* Alpha shipped `agents.json` + `agents-index.json` + `agent-cards.json`</p>
+<p>(three overlapping registries) — collapsed to one. Anything that needs an index</p>
+<p>generates it from this file; generated files live in `state/`, never in `registry/`.</p>
+<h3>profiles/ — role subclasses of core/</h3>
+<p>`conceptualizer.md` (human-facing: owns all human communication, locks scope, presents</p>
+<p>results), `taskmaster.md` (subagent-facing: plans, supervises, integrates; never talks</p>
+<p>to the human), `TEMPLATE.md` (for future specialists), `README.md` (ownership table:</p>
+<p>every directory and file has one owner; no owner = bug).</p>
+<p>*Improvement:* Alpha&#x27;s 9 profiles → 2 + template, per user decision. Manager/dispatcher</p>
+<p>roles fold into taskmaster. Profiles inherit core/ (Layer Supertype) and add only</p>
+<p>role-specific behavior.</p>
+<h3>contracts/ — segregated interfaces (was rules/)</h3>
+<p>`edit-protocol.md`, `observation.md`, `recovery.md`, `verification.md`,</p>
+<p>`context-budget.md`, `README.md` (which contract loads in which stage). Contracts are</p>
+<p>NOT always-loaded; the constitution is. Behaviors depend on these interfaces, never on</p>
+<p>concrete tools (dependency inversion). *Source:* agent-harness-construction (observation</p>
+<p>+ recovery contracts); Alpha rules/orchestration.md + verification.md (absorbed).</p>
+<h3>behaviors/ — application layer (use cases)</h3>
+<p>`stages/`: `01-navigate.md` (read constitution, profile, journal, index; state what you</p>
+<p>know), `02-plan.md` (scope lock, plan, approval gate), `03-execute.md` (diff/append</p>
+<p>edits, journal every mutation), `04-verify.md` (run checks, exit codes, log session,</p>
+<p>update journal). `workflows/`: `new-task.md`, `handoff.md`, `add-skill.md`,</p>
+<p>`rebuild-file.md`. Stages compose contracts on demand (interface segregation).</p>
+<p>*Source:* Alpha stages/ + workflows/ (kept, grouped as the application layer).</p>
+<h3>factories/ — object factories</h3>
+<p>`workspace-factory/`: templates + stamp-out procedure for child workspaces (Abstract</p>
+<p>Factory + prototype). `role-factory/`: instantiates agent instances from</p>
+<p>`registry/agents.json` descriptors. See [08-factory.md](08-factory.md). *Source:* user</p>
+<p>decision (&quot;this is the base agent factory&quot;); Alpha factory/ was an empty placeholder.</p>
+<h3>skills/ — local library (Python allowed)</h3>
+<p>`index.md` (single source of truth), authoring rules file. Starts empty of actual</p>
+<p>skills. Skill scripts may be Python (user language policy); framework logic is</p>
+<p>TypeScript (PLAN §11). *Improvement:* Alpha had `.agent/skills/` + a 35 MB generated `.context/skill-index.json`</p>
+<p>that could drift; one index, generated copies forbidden outside `state/`.</p>
+<h3>state/ — regenerable</h3>
+<p>`snapshots/` for rebuild points, generated indexes. Never append-only data. Any build</p>
+<p>step may wipe it safely. *Improvement:* Alpha&#x27;s `.context/` mixed generated artifacts,</p>
+<p>human config, and append-only events so `clean-generated` could destroy provenance.</p>
+<h3>runs/ — durable run state</h3>
+<p>Per-task gate/resume files (`gate.json`, `resume.json`). Durable across restarts</p>
+<p>(unlike state/), tiny, removed only after FINAL-REPORT. Gate semantics in</p>
+<p>[09-ts-runtime-design.md](09-ts-runtime-design.md).</p>
+<h3>logs/ — append-only</h3>
+<p>`diff-log.jsonl`, `sessions/`, `builds/`, `ci-runs.md`, `INCIDENTS.md`, `journal.md`.</p>
+<p>Never cleaned by any build step. See [07-logging-and-benchmarks.md](07-logging-and-benchmarks.md).</p>
+<p>*Source:* Apex logging convention (user requirement carried over from Apex project).</p>
+<h3>benchmarks/ — measurement</h3>
+<p>`README.md` (definitions) + `metrics.jsonl`. Metrics: task completion rate, retries per</p>
+<p>task, pass@1 / pass@3, cost per successful task, plus edit-protocol metrics (apply</p>
+<p>success rate, lazy-edit rate). *Source:* agent-harness-construction benchmarking list.</p>
+<h3>config/ — composition root + integrations</h3>
+<p>`routing.json` (rule table + protocol budgets + ceiling, spec 10), `FRAMEWORK.json`</p>
+<p>(template version + snapshot hash + skip list, spec 12), `.env.example` (key names</p>
+<p>only; real keys in `.agent/.env`, gitignored). MCP server declarations use the</p>
+<p>`.mcp.json` pattern when needed. `local/` (gitignored) holds per-machine overrides.</p>
+<h2>Dropped from Alpha (with reasons)</h2>
+<li>Python tool suite (18 scripts, mcp/server.py, PyPI bootstrap) — offline-hostile; P6</li>
+<p>  rebuilds a minimal stdlib set only.</p>
+<li>`.context/`, `.wiki/` generated surfaces — replaced by `state/`.</li>
+<li>22 profile files, 3,520-skill library — ported only as TEMPLATE + empty index.</li>
+<li>`harness/`, `lifecycle/`, `cost/`, `plugins/` — empty stubs in both ancestors; gone.</li>
+<li>`quarantine/`, `reports/`, `ecosystem/`, `observability/`, `retrieval/`, `security/`,</li>
+<p>  `templates/` as separate dirs — no current content; features they stubbed (quarantine</p>
+<p>  of risky skills, reports) re-enter only when a real need appears, per lazy-default.</p>
+<h2>OOP mapping (PoEAA)</h2>
+<li>**Layering**: interface (AGENTS.md, core/agent.md, profiles/) · application workflow</li>
+<p>  (behaviors/, factories/) · domain (core/constitution.md, core/protocol.md,</p>
+<p>  contracts/, registry/) · data source (logs/, state/). Every layer earns its cost;</p>
+<p>  no pass-through layering; lower layers never reach into interface concerns.</p>
+<li>**Inheritance**: core/ is the Layer Supertype — every profile and every child</li>
+<p>  workspace inherits it verbatim; profiles subclass it (conceptualizer, taskmaster,</p>
+<p>  TEMPLATE as abstract base). Children override only in marked &quot;Local rules&quot; sections</p>
+<p>  (open-closed); substitutability = a stamped child passes the same base checks.</p>
+<li>**Composition**: registry, logs, state, skills, benchmarks, config are modules the</li>
+<p>  workspace is composed of; config/routing.json is the composition root.</p>
+<li>**Persistence patterns**: logs/diff-log.jsonl is the Unit of Work write-ahead log;</li>
+<p>  src/repositories (P6: DiffLogRepository, SnapshotStore) hide JSONL access; message</p>
+<p>  types in core/protocol.md are DTOs (transport shapes, not domain models).</p>
+<h2>Invariants</h2>
+<p>1. `logs/` is append-only; nothing in the tree may rewrite or delete it.</p>
+<p>2. `registry/` and `skills/index.md` are the single sources; duplicates forbidden.</p>
+<p>3. `state/` is disposable; anything that cannot be regenerated must not live there.</p>
+<p>4. Every file ≤200 lines; splits carry cross-references (Apex rule).</p>
+<p>5. Hierarchy follows the OOP mapping: contracts are interfaces; behaviors never call</p>
+<p>   concrete tools directly; core/ is the only inheritance root.</p>
+<p>6. Every JSON state/config file carries `schema_version`: additive-only evolution,</p>
+<p>   unknown fields ignored, missing required fields are errors, breaking change =</p>
+<p>   version bump + a `core/migrations/` step, downgrades refused. Markdown overrides</p>
+<p>   use `&gt; @override &lt;reason&gt;` (spec 12 layering).</p>
+<p>7. Languages per task (PLAN §11): TypeScript for deterministic logic, markdown for</p>
+<p>   contracts (source of truth), JSON for state/config (schema_version&#x27;d), Python only</p>
+<p>   under skills/. No YAML mirrors — one format per artifact (Alpha&#x27;s json+yaml sync</p>
+<p>   tooling was cut).</p>

@@ -1,0 +1,103 @@
+<!doctype html><meta charset=utf-8><title>PLAN-2 — Revised build plan</title><style>body{font-family:system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;line-height:1.55}
+nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit}
+.search{width:100%;padding:.5rem;margin:1rem 0;font-size:1rem}
+.layer{margin-top:1.5rem;font-weight:700}code{background:#f4f4f4;padding:.1rem .3rem}
+</style><p><a href=index.html>← wiki</a> / Plan</p><h1>PLAN-2 — revised build plan (WA-APS-001 + WA-COMMERCIAL-001 ingestion)</h1>
+<p>&gt; Document ID: APS-PLAN-002. Supersedes `PLAN.md` §5 (tree), §7 (phases), §8</p>
+<p>&gt; (acceptance), §11 (language policy). `PLAN.md` §10 (OOP model) stays in force.</p>
+<p>&gt; Dependencies: `AGENTICPLATFORMSETUP-UPGRADE.md`, `COMMERCIAL-ARCHITECTURE.md`,</p>
+<p>&gt; `docs/DIAGNOSTIC-P0.md`.</p>
+<h2>1. Goal state (from the two instruction docs)</h2>
+<p>A portable `.agent/` seed that drops into any workspace and runs a deterministic,</p>
+<p>auditable, spec-driven agentic environment — **MIT-licensed, complete, standalone**</p>
+<p>(WA-COMMERCIAL §0). Three runtimes share one contract: Python stdlib (P6-alt, runs</p>
+<p>today under the harness), TypeScript (P6, when shell+node exist), Java/Apex (paid,</p>
+<p>instantiates the seed). A session created in one runtime is readable by the others.</p>
+<h2>2. Target tree v2 (Option A — mapped, no renames)</h2>
+<p>Adopts WA-APS-001 §3.2 onto the built OOP hierarchy. Additions marked **+**;</p>
+<p>mappings recorded in `docs/adr/0002-*`:</p>
+<pre>
+.agent/                       # built through P5 (80 files on main @ 07ffd5b9)
+├── core/                     # Layer Supertype (unchanged; constitution gains invariants §4)
+├── registry/                 # agents.json + models.json (gains integrator entry, P2′)
+├── profiles/                 # conceptualizer / taskmaster / integrator (+ .yaml pairs, P2′)
+├── contracts/                # ≡ upgrade-doc rules/ (ADR-0002); gains spec-gap + loop contracts
+├── behaviors/                # ≡ upgrade-doc root stages/ + workflows/ (ADR-0002)
+│   ├── stages/               # 01–04 (integrator owns 04)
+│   └── workflows/            # + handling-a-spec-gap.md, handling-a-loop.md
+├── factories/                # workspace-factory + role-factory (templates gain integrator)
+├── skills/                   # index.md + authoring rules (starts empty — settled, §7)
+├── state/                    # ≡ upgrade-doc context/ (ADR-0002): graph, manifest, shards (P4′)
+├── runs/                     # gate.json / resume.json (unchanged)
+├── logs/                     # append-only: diff-log.jsonl, journal, sessions, ci-runs, INCIDENTS
+├── benchmarks/               # + routing fixtures results, loop-detector precision
+├── config/                   # routing.json (gains classifier tier, P4′), FRAMEWORK.json
+├── memory/                   # + working/ episodic/ semantic/ (P3-mem, spec 13)
+├── ledger/                   # + events.jsonl append-only event stream (P3-mem, spec 13)
+├── prompts/                  # + graph/, envelope/, prefixes/, constraints registry (P2′)
+├── tools/                    # + stdlib runtime: bootstrap, router, rebuild, loop_detector,
+│                             #   build_wiki, sidecars, verify (P5′/P6-alt, spec 15)
+├── tests/                    # + fixtures: 50 routing, 10 loop sessions, 5 rebuild (P4′+)
+└── bootstrap.py              # + drop-in entry (P6-alt)
+repo root: docs/{extension-points,compatibility,DIAGNOSTIC-P0}.md, docs/adr/,
+LICENSE, CHANGELOG.md, CONTRIBUTING.md, .gitignore, .github/workflows/ci.yml,
+examples/ (3 worked examples, P6-alt)
+</pre>
+<h2>3. Phase order (supersedes PLAN.md §7) — each gate blocks the next</h2>
+<p>| Phase | Deliverable | Gate (authored now, executed when shell/CI exists) |</p>
+<p>|---|---|---|</p>
+<p>| P1′ | seed contract updates + `docs/extension-points.md` + LICENSE + CHANGELOG + CONTRIBUTING + .gitignore + `docs/adr/0001` + CI workflow | CI jobs defined: lint (markdown+JSON schema), test, build, verify, `no-paid-leakage`, `extension-points-conformance` |</p>
+<p>| P3-mem | `memory/` 3 tiers + `ledger/events.jsonl` + spec-gap event | `rebuild.py` produces byte-identical state on 5 fixtures (spec 13) |</p>
+<p>| P2′ | integrator role (+.yaml pairs), loop + spec-gap contracts, prompts/ skeleton | profiles/ = 3 roles × (.md+.yaml) + TEMPLATE; no role owns &gt;40% of engine areas |</p>
+<p>| P4′ | cascade router: rules → keyword classifier → FUZZY (&lt;0.6) + hydrator | 50 routing fixtures: rules ≥60%, classifier ≥30%, FUZZY &lt;10%; every FUZZY logged |</p>
+<p>| P5′ | `tools/build_wiki.py` + `sidecars.py` + `docs/compatibility.md` + CONTEXT/HANDOFF refresh | `build_wiki.py --check` exits 0, identical output ×2; CONTEXT lists every file |</p>
+<p>| P6-alt | bootstrap + executor + verifier + loop_detector + rebuild + export path | 10 fixture sessions; loop precision ≥0.8; upgrade+downgrade fixtures pass (WA-COMMERCIAL §5.3) |</p>
+<p>| P6 | TypeScript runtime migration | byte-identical to P6-alt on all fixtures |</p>
+<p>| P7 | Apex instantiation (paid side) | out of scope here — recorded in compatibility.md |</p>
+<p>P1–P5 (executed, commit `07ffd5b9`) are accepted as the base; P1′–P5′ revise/extend</p>
+<p>them in place via the edit protocol (diffs/appends).</p>
+<h2>4. Hard invariants (WA-APS-001 §3.4, enforced by constitution rev + verifier)</h2>
+<p>1. No suppression (`# noqa`, `# type: ignore`, skipped checks, threshold lowering).</p>
+<p>2. No fabricated tool results — every `tool_result` has a real exit code/output.</p>
+<p>3. No routing without a typed `RouteDecision`; prose routing is a bug.</p>
+<p>4. No prose handoffs between agents — agent-facing messages are typed JSON.</p>
+<p>5. No state without a ledger event — if it is not in `events.jsonl`, it did not happen.</p>
+<p>6. No spec gap without a stop — ambiguity ⇒ `spec_gap` event + stop, never a guess.</p>
+<p>7. No loop without detection — the detector runs every turn; `halt` stops the session.</p>
+<p>8. No sidecar drift — `sidecars.py --check` in CI; every &gt;40-line source has a sidecar.</p>
+<h2>5. Commercial boundary (WA-COMMERCIAL, enforced in this repo)</h2>
+<li>This repo is 100% MIT, stdlib-only (Python 3.11+), offline, zero paid deps.</li>
+<li>Extension points EP-1…EP-8 ship here as: interface + wire JSON schema + reference</li>
+<p>  implementation (open-source) + stub + conformance test (`docs/extension-points.md`,</p>
+<p>  spec 14).</p>
+<li>Paid may not: modify core, fork, require network from open source, require a</li>
+<p>  provider, put paid data in the open ledger schema (namespaced `apex.*`/`gemui.*`</p>
+<p>  only, preserved-then-ignored).</p>
+<li>Open source may not: ship license flags, degrade without paid, depend on paid libs.</li>
+<li>Data portability: sessions JSONL, ledger JSONL append-only, memory markdown+YAML,</li>
+<p>  wiki static HTML (JS optional), `wa export --format=open-source` lossless —</p>
+<p>  upgrade/downgrade fixtures are release gates.</p>
+<h2>6. Acceptance additions (supersedes PLAN.md §8; items 1–9 carry over)</h2>
+<p>10. `python .agent/bootstrap.py` runs from a clean copy and validates the seed.</p>
+<p>11. 50 routing fixtures pass the cascade distribution gate (P4′).</p>
+<p>12. Loop detector precision ≥ 0.8 on 10 fixture sessions (P6-alt).</p>
+<p>13. `rebuild.py --from-events` restores byte-identical state from 5 fixtures (P3-mem+).</p>
+<p>14. `docs/compatibility.md` exists at v1.0 and states framework↔Apex↔GemUi versions.</p>
+<p>15. `no-paid-leakage` grep is clean: no `enterprise|license|apex|gemui` code branches</p>
+<p>    in `.agent/ tools/` (doc references only).</p>
+<h2>7. Settled decisions (close PLAN.md §9 open questions)</h2>
+<li>**Skill library starts empty** (Flaw 7): auditable-by-construction; users build or</li>
+<p>  import via the skill-rewrite process. Rationale recorded in README + skills/index.</p>
+<li>**Model tiers stay placeholders** until P6-alt runtime work needs them.</li>
+<li>**Child naming**: `workspaces/&lt;name&gt;/` default, stamp-out per spec 08.</li>
+<li>**GemUi** (Flaw 6): out of scope for this repo. The framework produces the consumer</li>
+<p>  surface (wiki, `llms.txt`, session/ledger records) that GemUi reads; the consumer</p>
+<p>  contract lives in `docs/extension-points.md` EP-5/EP-6. No GemUi work in any phase.</p>
+<h2>8. Language policy v2 (supersedes PLAN.md §11)</h2>
+<li>**Now (no shell):** markdown contracts, JSON state/config, YAML profile front</li>
+<p>  matter. All Python/TS code is authored in P5′/P6-alt and executes when shell/CI is</p>
+<p>  available (gates authored, marked deferred — per `.agent/contracts/verification.md`).</p>
+<li>**P6-alt (default runtime):** Python 3.11+ stdlib only. `tools/` + `bootstrap.py`.</li>
+<li>**P6 (migration):** TypeScript, byte-identical to P6-alt on all fixtures; only when</li>
+<p>  node/tsc verified on device.</p>
+<li>**Skills:** Python scripts under `skills/` allowed (unchanged).</li>

@@ -1,0 +1,27 @@
+<!doctype html><meta charset=utf-8><title>Build specs — index</title><style>body{font-family:system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;line-height:1.55}
+nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit}
+.search{width:100%;padding:.5rem;margin:1rem 0;font-size:1rem}
+.layer{margin-top:1.5rem;font-weight:700}code{background:#f4f4f4;padding:.1rem .3rem}
+</style><p><a href=index.html>← wiki</a> / Specs</p><h1>Build specs — index</h1>
+<p>Authoritative index for `specs/`. **Not listed here = not authority.**</p>
+<p>Update this file in the same change that adds/removes a spec.</p>
+<p>| File | Covers |</p>
+<p>|---|---|</p>
+<p>| [01-framework-spec.md](01-framework-spec.md) | `.agent/` tree, per-file purpose, kept/dropped/improved vs WorkspaceAlpha |</p>
+<p>| [02-edit-protocol.md](02-edit-protocol.md) | Diff/append-only editing: formats, failure modes, recovery |</p>
+<p>| [03-diff-log-and-rebuild.md](03-diff-log-and-rebuild.md) | `diff-log.jsonl` schema, WAL ordering, snapshot + replay rebuild |</p>
+<p>| [04-roles-and-protocol.md](04-roles-and-protocol.md) | conceptualizer/taskmaster/integrator roles, message contract, gates |</p>
+<p>| [05-constitution-draft.md](05-constitution-draft.md) | Hard-rules draft for `.agent/constitution.md` |</p>
+<p>| [06-observation-and-recovery.md](06-observation-and-recovery.md) | Tool observation contract, error recovery contract |</p>
+<p>| [07-logging-and-benchmarks.md](07-logging-and-benchmarks.md) | logs/ discipline, benchmark metrics and definitions |</p>
+<p>| [08-factory.md](08-factory.md) | Base agent factory: templates, child stamp-out procedure |</p>
+<p>| [09-ts-runtime-design.md](09-ts-runtime-design.md) | P6 TS core: descriptors, tools, gates, durable steps, guardrails, hooks (research pass 2) |</p>
+<p>| [10-context-routing.md](10-context-routing.md) | DAG router: rule table, protocol budgets, generated graph, token ceilings (pass 3) |</p>
+<p>| [11-documentation-system.md](11-documentation-system.md) | Sidecar docs, lean code, manifest-driven wiki + llms.txt (pass 3) |</p>
+<p>| [12-apex-merge.md](12-apex-merge.md) | Framework = default state; override layering, FRAMEWORK.json, Apex instantiation (pass 3) |</p>
+<p>| [13-memory-ledger.md](13-memory-ledger.md) | Tiered memory (working/episodic/semantic) + events.jsonl ledger + rebuild (WA-APS-001) |</p>
+<p>| [14-extension-points.md](14-extension-points.md) | EP-1…EP-8, open/paid boundary rules, data portability gates (WA-COMMERCIAL-001) |</p>
+<p>| [15-runtime-stdlib.md](15-runtime-stdlib.md) | Python stdlib runtime (P6-alt): bootstrap, cascade router, loop detector, verifier |</p>
+<p>Related outside `specs/`: [PLAN.md](../PLAN.md) (plan, phases, acceptance),</p>
+<p>[PLAN-2.md](../PLAN-2.md) (revised plan: WA-APS-001 + WA-COMMERCIAL-001 ingestion),</p>
+<p>[instructions/BUILD-STEPS.md](../instructions/BUILD-STEPS.md) (ordered build steps + §v2).</p>

@@ -1,0 +1,38 @@
+<!doctype html><meta charset=utf-8><title>Extension points</title><style>body{font-family:system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;line-height:1.55}
+nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit}
+.search{width:100%;padding:.5rem;margin:1rem 0;font-size:1rem}
+.layer{margin-top:1.5rem;font-weight:700}code{background:#f4f4f4;padding:.1rem .3rem}
+</style><p><a href=index.html>← wiki</a> / Operations</p><h1>Extension points — the open/paid seam</h1>
+<p>Canonical reference for EP-1…EP-8 (build-side contract: `specs/14-extension-points.md`).</p>
+<p>Every extension point ships five artifacts: interface definition (Python ABC in the</p>
+<p>stdlib runtime), wire-format JSON schema, reference implementation (open source),</p>
+<p>stub (`NotImplementedError`) where the point is paid-only, and a conformance test.</p>
+<p>Paid implementations (Apex/GemUi) must pass the open-source conformance tests.</p>
+<p>| EP | Interface | Purpose | Open-source reference | Paid implementation |</p>
+<p>|---|---|---|---|---|</p>
+<p>| EP-1 | `ModelProvider` | LLM dispatch | none (deterministic paths run without an LLM) | Gemini / OpenRouter / NVIDIA / OpenAI-compatible (GemUi) |</p>
+<p>| EP-2 | `StoreBackend` | sessions, memory, ledger persistence | JSONL files (`logs/`, `ledger/`) | Postgres + SQLite w/ audit chain (Apex) |</p>
+<p>| EP-3 | `AuthBackend` | identity + authorization | none (single-user, local) | JWT + multi-tenant (Apex) |</p>
+<p>| EP-4 | `AuditSink` | downstream audit of ledger events | JSONL passthrough | HMAC HashChain (Apex) |</p>
+<p>| EP-5 | `WikiRenderer` | HTML wiki production | `tools/build_wiki.py` (stdlib template) | Java/TS template engine |</p>
+<p>| EP-6 | `BridgeTransport` | cross-runtime transport | none (single-runtime) | HTTP/JSON (TS bridge) |</p>
+<p>| EP-7 | `Router` | next-action selection | cascade: rules → classifier → FUZZY (`tools/router.py`) | Java deterministic router + council |</p>
+<p>| EP-8 | `Executor` | tool-call execution | Python subprocess w/ allowlist | Java sandbox |</p>
+<h2>Boundary rules</h2>
+<li>Paid may not modify open-source core, fork, require network from open source,</li>
+<p>  require a model provider, or write paid data into the open ledger schema — paid</p>
+<p>  events are namespaced (`apex.*`, `gemui.*`) and open source preserves-then-ignores</p>
+<p>  them. A core change needed by paid = a NEW extension point = framework MAJOR bump.</p>
+<li>Open source may not ship license flags, degrade without paid, or depend on</li>
+<p>  non-stdlib libraries.</p>
+<li>Consumer surface for GemUi: the wiki (EP-5 output), `llms.txt`, and the</li>
+<p>  session/ledger records (EP-2 schema). UI work lives in the GemUi repo.</p>
+<h2>Data portability (release gates)</h2>
+<p>Sessions JSONL; ledger + diff log JSONL append-only; memory markdown+YAML; wiki</p>
+<p>static HTML (viewable without JS). `wa export --format=open-source` (paid side)</p>
+<p>is lossless — the upgrade/downgrade fixtures (`specs/15-runtime-stdlib.md` §gates,</p>
+<p>`COMMERCIAL-ARCHITECTURE.md` §5.3) block release on both sides if they fail.</p>
+<h2>Versioning</h2>
+<p>Semver per `PLAN-2.md` §5. Compatibility matrix: `docs/compatibility.md` (ships</p>
+<p>P5′). Breaking an EP interface or a wire schema = MAJOR; paid has a 90-day</p>
+<p>migration window on MAJOR.</p>

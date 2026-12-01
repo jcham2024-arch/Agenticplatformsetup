@@ -1,0 +1,1 @@
+--check ok: no src/ yet (TS runtime is P6; convention armed)

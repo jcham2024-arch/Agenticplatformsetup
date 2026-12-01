@@ -1,0 +1,116 @@
+<!doctype html><meta charset=utf-8><title>TypeScript runtime (P6 migration)</title><style>body{font-family:system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;line-height:1.55}
+nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit}
+.search{width:100%;padding:.5rem;margin:1rem 0;font-size:1rem}
+.layer{margin-top:1.5rem;font-weight:700}code{background:#f4f4f4;padding:.1rem .3rem}
+</style><p><a href=index.html>← wiki</a> / Specs</p><h1>Spec 09 — TypeScript runtime design (P6 migration; revised by WA-APS-001)</h1>
+<p>Design for the P6 TypeScript core, borrowing from seven TS agent systems: Mastra,</p>
+<p>VoltAgent, Vercel AI SDK, OpenAI Agents SDK JS, Inngest AgentKit, LangGraph.js, Claude</p>
+<p>Agent SDK TS. Principle: **everything collapses into files + a small TS core** — nothing</p>
+<p>here requires their runtimes (server workflows, vector stores, platform consoles are</p>
+<p>explicitly out of scope).</p>
+<p>&gt; **P6-alt precedence (WA-APS-001 Flaw 1 fix):** the DEFAULT runtime is the Python</p>
+<p>&gt; stdlib runtime (spec 15, P6-alt). This TypeScript runtime is a MIGRATION built</p>
+<p>&gt; only when node/tsc are verified on device, and MUST be byte-identical to P6-alt</p>
+<p>&gt; on every fixture. TS is never a prerequisite for the framework to function.</p>
+<h2>Collapse map</h2>
+<p>| Borrowed | Source | Lands in | Runtime needed? |</p>
+<p>|---|---|---|---|</p>
+<p>| Agent descriptor | Mastra, VoltAgent, Claude SDK | registry/agents.json | no |</p>
+<p>| Zod tool contract + hooks | VoltAgent, Vercel, Mastra | src/ tool registry | no |</p>
+<p>| stopWhen + step caps, prepareStep gate | Vercel AI SDK | src/ tool loop | no |</p>
+<p>| Interrupt/resume gates (gate.json) | LangGraph.js | runs/&lt;task&gt;/ + src/cli | no |</p>
+<p>| Durable steps via WAL records | Inngest AgentKit | session log + src/ | no |</p>
+<p>| Guardrails (tripwire) | OpenAI Agents SDK | contracts/ + src/ | no |</p>
+<p>| Typed handoffs + inputFilter | OpenAI Agents SDK | core/protocol.md + src | no |</p>
+<p>| Subagent isolation | Claude SDK, LangGraph subgraphs | taskmaster dispatch | no |</p>
+<p>| Hook registry + permission order | Claude SDK | src/ hooks | no |</p>
+<p>| Compaction at boundaries | Claude SDK Pre/PostCompact | spec 06 §context budget | no |</p>
+<p>| Evals (dataset/scorer/experiment) | Mastra, VoltAgent | benchmarks/ | no |</p>
+<p>| Trace spans | Mastra, VoltAgent | session log entries | no (console UI out of scope) |</p>
+<h2>Agent descriptor (registry/agents.json)</h2>
+<pre>
+{&quot;id&quot;: &quot;taskmaster&quot;, &quot;name&quot;: &quot;Taskmaster&quot;,
+ &quot;instructions&quot;: &quot;../profiles/taskmaster.md&quot;,
+ &quot;model&quot;: &quot;tier-2&quot;, &quot;tools&quot;: [&quot;read&quot;, &quot;edit&quot;, &quot;journal&quot;],
+ &quot;disallowedTools&quot;: [&quot;delete&quot;], &quot;mcp&quot;: [], &quot;maxTurns&quot;: 20, &quot;memory&quot;: &quot;project&quot;}
+</pre>
+<li>`instructions` points at a profile markdown file — never inline prompts.</li>
+<li>`model` is a tier string resolved via registry/models.json (provider-agnostic,</li>
+<p>  Vercel-style); swap by config, not code.</p>
+<li>role-factory/ instantiates: load, validate against a Zod schema, bind tools by</li>
+<p>  allowlist (spec 06 granularity). Claude SDK subagent fields (description, prompt,</p>
+<p>  tools, disallowedTools, model, maxTurns, memory) informed this shape.</p>
+<h2>Tool contract (src/)</h2>
+<pre>
+tool({
+  id, description,
+  inputSchema: z.object({ ... }), outputSchema: z.object({ ... }).optional(),
+  execute: async (input, ctx) =&gt; result,
+})
+</pre>
+<li>One Zod schema is both the model contract and runtime validation. Malformed input =</li>
+<p>  error with next_actions; never a silent pass-through.</p>
+<li>`ctx` carries workspace paths, abortSignal, trace span id.</li>
+<li>Tool hooks onStart/onEnd/onToolError (VoltAgent) emit observation-contract events</li>
+<p>  (spec 06) into the session log.</p>
+<li>No catch-all tool; micro-tools for delete / rebuild-overwrite (spec 06).</li>
+<h2>Tool loop + stop conditions (Vercel AI SDK)</h2>
+<li>`stopWhen` registry: `stepCount(n)` (default cap 20), `toolCalled(name)`, custom</li>
+<p>  predicate over completed steps.</p>
+<li>Every run result records `stoppedBy ∈ {step-cap, stop-condition, approval, error}`</li>
+<p>  in the session log.</p>
+<li>`prepareStep`-style gate before each step: config/routing.json (composition root) may</li>
+<p>  swap model tier, restrict tools, or prune context.</p>
+<h2>Gates = interrupts (LangGraph semantics, file-based)</h2>
+<li>A gate (SCOPE-LOCK, APPROVAL, ESCALATION) persists `.agent/runs/&lt;task-id&gt;/gate.json`:</li>
+<p>  `{stage, payload, responseSchema, createdAt}`. The run blocks; a host/CLI watches for</p>
+<p>  `.agent/runs/&lt;task-id&gt;/resume.json`. Resume value is validated against responseSchema</p>
+<p>  (Zod) before the run continues. Gate files are durable (survive restart), tiny, and</p>
+<p>  removed only after FINAL-REPORT.</p>
+<li>Stages are idempotent: on resume a stage re-runs from its top; completed steps are</li>
+<p>  skipped via WAL records (next section). LangGraph lesson: pre-interrupt code re-runs,</p>
+<p>  so gates must tolerate replay.</p>
+<li>Message payloads (spec 04) are typed Zod schemas in src/domain/messages.ts, each with</li>
+<p>  an inputFilter policy: which parts of session history the receiving role sees</p>
+<p>  (OpenAI handoff semantics; `transfer_to_&lt;role&gt;` stays conceptualizer↔taskmaster only).</p>
+<h2>Durable steps on WAL records (Inngest semantics, file-based)</h2>
+<li>Every executed step appends to the session log: `{stepId, status, result|error, ts}`.</li>
+<li>Crash/retry recovery: re-run the stage, skip steps with success records, re-run torn</li>
+<p>  tails. `step.waitForEvent` (human approval) maps to the gate file above — a host polls</p>
+<p>  instead of a durable engine suspending.</p>
+<li>Split of concerns (validated by Claude SDK docs: sessions persist conversation, files</li>
+<p>  need file checkpointing): conversation → logs/sessions/, file state → diff-log.jsonl</p>
+<p>  (spec 03). Run-state WAL = session log; file-state WAL = diff log.</p>
+<h2>Guardrails (OpenAI SDK semantics)</h2>
+<li>A guardrail is a contract-file rule evaluated at a boundary; returns</li>
+<p>  `{tripwireTriggered, outputInfo}`. Blocking (default, before mutation) or parallel</p>
+<p>  (input checks alongside planning).</p>
+<li>A tripped guardrail halts the run and produces an ESCALATION with options (spec 04).</li>
+<li>Initial set: edit-protocol (mutation without journal entry → trip), scope (action</li>
+<p>  outside active SCOPE-LOCK → trip), secrets (content matching .env keys → trip).</p>
+<h2>Hook registry + permission order (Claude SDK pattern)</h2>
+<p>Checked in order at the tool boundary:</p>
+<p>1. PreToolUse hooks — edit-protocol check before any mutation; may veto with reason.</p>
+<p>2. Deny rules — hard-blocked tools/paths.</p>
+<p>3. Ask rules — route to the APPROVAL gate (runs/&lt;task&gt;/gate.json).</p>
+<p>4. Permission mode — from config/routing.json.</p>
+<p>5. Allow rules.</p>
+<p>PostToolUse audits; Stop hook flushes run state before exit. Hooks are TS callbacks in</p>
+<p>a registry file (src/); shell/HTTP/MCP hook hosts are NOT ported (runtime-bound). Lesson</p>
+<p>from Claude SDK: hard denies live outside the callback, so they survive a buggy core.</p>
+<h2>Compaction protocol (Claude SDK Pre/PostCompact)</h2>
+<p>Stage transitions are compaction points: archive the stage&#x27;s session-log tail to</p>
+<p>`logs/sessions/`, write a summary entry, snapshot state; the next stage loads the</p>
+<p>summary, never the raw log. Never delete — append-only holds (constitution rule 11).</p>
+<h2>Observability + evals (Mastra / VoltAgent)</h2>
+<li>Trace envelope = the observation contract (spec 06): one span per tool/step with</li>
+<p>  input/output/error, appended to the session log. Optional JSON export for a future</p>
+<p>  console; VoltOps/Mastra Studio are server-bound and out of scope.</p>
+<li>benchmarks/ gains the dataset/scorer/experiment shape: datasets = versioned task</li>
+<p>  files; scorers = deterministic checks; experiments = run + score + compare, recorded</p>
+<p>  in metrics.jsonl. Offline, no LLM judge required for the initial set.</p>
+<h2>Invariants</h2>
+<p>1. No dependency on Mastra/VoltAgent/Vercel/OpenAI/Inngest/LangGraph/Anthropic runtimes.</p>
+<p>2. All durable state is files under runs/ (gates), logs/ (WALs), state/ (snapshots).</p>
+<p>3. Every borrowed mechanism degrades to &quot;file + TS function&quot; — if it cannot, it does not</p>
+<p>   enter the framework.</p>
