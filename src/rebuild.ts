@@ -9,28 +9,12 @@
  * Sidecar: rebuild.md (invariant 8 — file >40 lines).
  */
 import { readFileSync, readdirSync } from "node:fs";
+import { canonicalJson } from "./shared/canonical.js";
 import type { LedgerEvent } from "./shared/types.js";
 
 export interface RebuiltState {
   runs: Record<string, { events: number; types: Record<string, number> }>;
   last_seq: number;
-}
-
-/** Canonical sorted-key JSON (ADR-0004) — deterministic across runs. */
-function canonical(value: unknown): string {
-  return JSON.stringify(sortValue(value));
-}
-
-function sortValue(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(sortValue);
-  if (value !== null && typeof value === "object") {
-    const out: Record<string, unknown> = {};
-    for (const k of Object.keys(value as Record<string, unknown>).sort()) {
-      out[k] = sortValue((value as Record<string, unknown>)[k]);
-    }
-    return out;
-  }
-  return value;
 }
 
 /** Replay events into state; refuse seq gaps — corruption, never skip. */
@@ -70,8 +54,8 @@ export function runRebuildFixtures(dir: string): { json: string; pass: boolean }
       throw new Error(`fixture ${f} needs events + expect`);
     }
     fixtures += 1;
-    const actual = canonical(foldEvents(data.events as LedgerEvent[]));
-    const expected = canonical(data.expect);
+    const actual = canonicalJson(foldEvents(data.events as LedgerEvent[]));
+    const expected = canonicalJson(data.expect);
     if (actual !== expected) {
       mismatched.push(data.name ?? f);
     }

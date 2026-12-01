@@ -113,7 +113,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 20.13
       - run: npm install
       # npm test = tsc build + node --test --test-concurrency=1 (wiki.test,
       # verify.test and bootstrap.test all build the real wiki/ — concurrent

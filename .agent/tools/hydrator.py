@@ -11,13 +11,25 @@ enforced; refusal without a typed RouteDecision (invariant 3).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import importlib.util
 import pathlib
+import sys
 from typing import Any
+
+_spec = importlib.util.spec_from_file_location(
+    "permissions", pathlib.Path(__file__).resolve().parents[1] / "core" / "permissions.py")
+_perm = importlib.util.module_from_spec(_spec)
+sys.modules["permissions"] = _perm  # required before exec: @dataclass resolves __module__
+_spec.loader.exec_module(_perm)  # type: ignore[union-attr]
+
+AGENT = pathlib.Path(__file__).resolve().parents[1]
+if str(AGENT) not in sys.path:
+    sys.path.insert(0, str(AGENT))
 
 try:  # prompts skeleton ships alongside tools/
     from prompts.constraints import ConstraintKey, assert_all
 except ImportError:  # pragma: no cover - direct-run fallback
-    from .constraints_shim import ConstraintKey, assert_all  # type: ignore
+    from constraints_shim import ConstraintKey, assert_all  # type: ignore
 
 BYTES_PER_TOKEN = 4
 
@@ -57,7 +69,10 @@ def hydrate(decision, workspace: pathlib.Path, *, ceiling: int = 25000,
     bundle = Bundle(route=decision.route)
     total = 0
     for name in getattr(decision, "meta", {}).get("targets", []) or []:
-        p = workspace / name
+        resolved = _perm.resolve_inside(str(workspace), name)
+        if resolved is None:
+            continue  # outside the workspace: never read
+        p = pathlib.Path(resolved)
         if not p.is_file():
             continue
         size = p.stat().st_size
@@ -67,5 +82,9 @@ def hydrate(decision, workspace: pathlib.Path, *, ceiling: int = 25000,
             break
         total += size
         bundle.files.append((name, size))
-        bundle.parts.append(p.read_text(encoding="utf-8"))
+        try:
+            bundle.parts.append(p.read_text(encoding="utf-8"))
+        except OSError:
+            bundle.files.pop()  # vanished between stat and read: skip it
+            total -= size
     return bundle

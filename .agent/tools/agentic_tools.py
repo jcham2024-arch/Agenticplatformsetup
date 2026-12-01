@@ -60,13 +60,15 @@ def _validate_script(source: str, preset: Preset) -> str | None:
     return None
 
 
-def _runtime_env(preset: Preset) -> dict[str, str]:
+def _runtime_env(preset: Preset, ctx_path: Path) -> dict[str, str]:
     """Child-process env: inherit, then strip network knobs for offline presets.
 
     AGENT_LEDGER is inherited so test/CI runs journal to their own ledger.
+    AGENT_RUN_CONTEXT points the child at its own run context file.
     """
     env = dict(os.environ)
     env["PYTHONHASHSEED"] = "0"
+    env["AGENT_RUN_CONTEXT"] = str(ctx_path)
     if preset != Preset.FULL_ACCESS:
         # Belt-and-braces: even if an import slipped through the AST gate,
         # the offline env has no proxy/DNS settings.
@@ -77,7 +79,7 @@ def _runtime_env(preset: Preset) -> dict[str, str]:
 
 
 def _run_child(source: str, run_id: str, preset: Preset,
-               workspace_root: str, timeout_s: int) -> dict[str, Any]:
+               workspace_root: str, timeout_s: int, ctx_path: Path) -> dict[str, Any]:
     """Execute the script in a child python3 process; capture the result."""
     header = (
         "import sys, json\n"
@@ -90,7 +92,7 @@ def _run_child(source: str, run_id: str, preset: Preset,
         proc = subprocess.run(
             [sys.executable, "-c", program],
             input="", capture_output=True, text=True,
-            timeout=timeout_s, cwd=workspace_root, env=_runtime_env(preset),
+            timeout=timeout_s, cwd=workspace_root, env=_runtime_env(preset, ctx_path),
         )
     except subprocess.TimeoutExpired:
         return {"ok": False, "error": "ScriptTimeout",
@@ -124,12 +126,11 @@ def run_script(source: str, preset: str, run_id: str, workspace_root: str,
     _e.append_event({"schema_version": 1, "run_id": run_id, "type": "script_started",
                      "payload": {"preset": preset, "timeout_s": timeout_s}})
 
-    # Expose the tool API to the child via a generated shim on argv? Simplest:
-    # the child imports agentic_tools itself (header does that) and reads the
-    # run context from env; preset enforcement happens in THIS process through
-    # the on-disk run config the executor also reads.
-    _write_run_context(run_id, preset, workspace_root)
-    result = _run_child(source, run_id, resolved, workspace_root, timeout_s)
+    # The child imports agentic_tools itself (header does that) and reads its
+    # own run context file; preset enforcement happens in THIS process through
+    # the context the executor also reads.
+    ctx_path = _write_run_context(run_id, preset, workspace_root)
+    result = _run_child(source, run_id, resolved, workspace_root, timeout_s, ctx_path)
 
     payload: dict[str, Any] = {"exit_code": 0 if result.get("ok") else 1,
                                "duration_result": result.get("ok", False)}
@@ -145,21 +146,28 @@ def run_script(source: str, preset: str, run_id: str, workspace_root: str,
     return result
 
 
-def _write_run_context(run_id: str, preset: str, workspace_root: str) -> None:
-    """Run context file the child's tool API reads (executor preset source)."""
+def _write_run_context(run_id: str, preset: str, workspace_root: str) -> Path:
+    """Per-run context file the child's tool API reads.
+
+    One file per run, so two concurrent runs cannot overwrite each other's
+    permission preset. state/ is rebuildable, so it holds no durable truth.
+    """
     ctx = {"schema_version": 1, "run_id": run_id, "permission_preset": preset,
            "workspace_root": workspace_root}
-    Path(workspace_root, ".agent", "config", "run.json").write_text(
-        json.dumps(ctx, indent=2) + "\n", encoding="utf-8")
+    path = Path(workspace_root, ".agent", "state", "runs", f"{run_id}.json")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(ctx, indent=2) + "\n", encoding="utf-8")
+    return path
 
 
 def call(name: str, **kwargs: Any) -> Any:
     """The script-facing tool API: dispatch through the executor.
 
-    The child process reads run.json for run_id/preset/root, so every call
-    inside the script is permission-checked exactly like the normal flow.
+    The child process reads its own run context for run_id/preset/root, so
+    every call inside the script is permission-checked exactly like the normal
+    flow.
     """
-    ctx_path = Path(".agent", "config", "run.json")
+    ctx_path = Path(os.environ["AGENT_RUN_CONTEXT"])
     ctx = json.loads(ctx_path.read_text(encoding="utf-8"))
     return _e.execute(ToolCall(tool=name, args=kwargs),
                       Preset(ctx["permission_preset"]),

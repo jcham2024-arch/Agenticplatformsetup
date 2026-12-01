@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -151,8 +152,10 @@ class Handler(BaseHTTPRequestHandler):
         elif path.startswith("/scripts/"):
             self._send(page_scripts(path[len("/scripts/"):]))
         elif path.startswith("/wiki/"):
-            target = (ROOT / "wiki" / path[len("/wiki/"):]).resolve()
-            if not str(target).startswith(str((ROOT / "wiki").resolve())) or not target.is_file():
+            wiki_root = (ROOT / "wiki").resolve()
+            target = (wiki_root / path[len("/wiki/"):]).resolve()
+            if os.path.commonpath([str(target), str(wiki_root)]) != str(wiki_root) \
+                    or not target.is_file():
                 self.send_error(404)
                 return
             ctype = "text/html; charset=utf-8" if target.suffix == ".html" else "text/plain; charset=utf-8"

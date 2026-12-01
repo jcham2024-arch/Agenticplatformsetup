@@ -6,5 +6,7 @@
   "confidence": 1,
   "tokens": 400,
   "ambiguous": false,
-  "meta": {}
+  "meta": {
+    "execution_mode": "TRADITIONAL"
+  }
 }

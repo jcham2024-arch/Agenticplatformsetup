@@ -30,6 +30,8 @@ class PermissionDecision(str, Enum):
 
 _READ_TOOLS = ("read_file", "glob", "ripgrep")
 _WRITE_TOOLS = ("write_file", "run_command")
+# Read tools that take a path argument — scoped to the workspace.
+_PATH_READ_TOOLS = ("read_file", "ripgrep")
 
 
 @dataclass
@@ -40,14 +42,24 @@ class ToolCall:
     args: dict
 
 
-def _inside_workspace(path: str, workspace_root: str) -> bool:
-    """True if realpath(path) is inside realpath(workspace_root)."""
+def resolve_inside(workspace_root: str, candidate: str) -> str | None:
+    """Resolve ``candidate`` against the workspace; None when it escapes.
+
+    Symlinks are resolved before the check. A target that does not exist yet
+    is checked through its nearest existing parent, so a new file inside the
+    workspace passes and one outside fails.
+    """
     real_root = os.path.realpath(workspace_root)
-    real_path = os.path.realpath(path)
+    abs_path = os.path.abspath(os.path.join(real_root, candidate))
+    real_path = os.path.realpath(abs_path)
+    if not os.path.exists(abs_path):
+        parent = os.path.realpath(os.path.dirname(abs_path))
+        real_path = os.path.join(parent, os.path.basename(abs_path))
     try:
-        return os.path.commonpath([real_path, real_root]) == real_root
+        inside = os.path.commonpath([real_path, real_root]) == real_root
     except ValueError:
-        return False
+        inside = False
+    return real_path if inside else None
 
 
 def check_permission(
@@ -57,21 +69,31 @@ def check_permission(
     if preset == PermissionPreset.FULL_ACCESS:
         return PermissionDecision.ALLOW
 
+    args = call.args if isinstance(call.args, dict) else {}
+
     if preset == PermissionPreset.READ_ONLY:
         if call.tool in _WRITE_TOOLS:
             return PermissionDecision.DENY
+        if call.tool in _PATH_READ_TOOLS:
+            target = args.get("path", ".")
+            if not isinstance(target, str) or resolve_inside(workspace_root, target) is None:
+                return PermissionDecision.DENY
         return PermissionDecision.ALLOW
 
     # WORKSPACE_WRITE
     if call.tool in _READ_TOOLS:
+        if call.tool in _PATH_READ_TOOLS:
+            target = args.get("path", ".")
+            if not isinstance(target, str) or resolve_inside(workspace_root, target) is None:
+                return PermissionDecision.DENY
         return PermissionDecision.ALLOW
     if call.tool == "run_command":
         return PermissionDecision.ASK
     if call.tool == "write_file":
-        target = call.args.get("path") if isinstance(call.args, dict) else None
+        target = args.get("path") if isinstance(call.args, dict) else None
         if not isinstance(target, str) or not target:
             return PermissionDecision.ASK
-        if _inside_workspace(target, workspace_root):
+        if resolve_inside(workspace_root, target) is not None:
             return PermissionDecision.ALLOW
         return PermissionDecision.ASK
     return PermissionDecision.ALLOW

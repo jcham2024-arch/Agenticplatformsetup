@@ -55,10 +55,10 @@ PTC, hooks, replay, Web UI (see §B3)**.
 
 | Area | Files |
 |---|---|
-| src/ shared | `shared/types.ts` (contract mirrors: RouteDecision, LedgerEvent, AgentDescriptor, Observation, Loop*), `shared/canonical.ts` (ADR-0004 serializer) |
-| src/ tools | `router.ts` (cascade + pyFloat + runFixtures), `loop-detector.ts` (4 signals, gate 12), `rebuild.ts` (foldEvents, gate 13), `hydrator.ts` (invariant 3, ceiling), `wiki.ts` (gate 10 determinism), `sidecars.ts` (invariant 8), `bootstrap.ts` (seed validation), `verify.ts` (gates 10–15), `export.ts` (gate 14 round-trip), `examples.ts` (gate 15), `cli.ts` (8 subcommands, all live) |
+| src/ shared | `shared/types.ts` (contract mirrors: RouteDecision, LedgerEvent, AgentDescriptor, Observation, Loop*), `shared/canonical.ts` (ADR-0004 serializer), `shared/paths.ts` (workspace containment resolver), `shared/float.ts` (pyFloat parity) |
+| src/ tools | `router.ts` (cascade + runFixtures), `loop-detector.ts` (4 signals, gate 12), `rebuild.ts` (foldEvents, gate 13), `hydrator.ts` (invariant 3, ceiling, containment), `wiki.ts` (gate 10 determinism, containment), `sidecars.ts` (invariant 8), `bootstrap.ts` (seed validation), `verify.ts` (gates 10–15), `export.ts` (gate 14 round-trip), `examples.ts` (gate 15), `cli.ts` (8 subcommands, all live) |
 | src/ sidecars | one `.md` per module above (invariant 8) |
-| tests/ts | 11 suites, 54 tests: canonical, router, loop-detector, rebuild, hydrator, export, examples, wiki, sidecars, bootstrap, verify |
+| tests/ts | 12 suites, 62 tests: canonical, router, loop-detector, rebuild, hydrator, export, examples, wiki, sidecars, bootstrap, verify, paths |
 | tests/fixtures | `routing/` (50 queries + golden), `loops/` (10 sessions), `rebuild/` (5 streams), `export/` (2 frames), `hydrator/` (3 files) |
 | examples/ | `01-router-query`, `02-stage-loop`, `03-rebuild` (README + input + expected.json each) |
 
@@ -67,12 +67,12 @@ PTC, hooks, replay, Web UI (see §B3)**.
 | Area | Files |
 |---|---|
 | MCP (P1/P2) | `tools/mcp_server.py` (JSON-RPC 2026-07-28 stdio, stateless), `tools/mcp_client.py` (stdio+HTTP client), `config/mcp.json` |
-| Sandbox (P3) | `core/permissions.py` (presets), `core/executor.py` (EP-8 ref impl; tool dispatch + journal), `config/run.json` (preset) |
-| PTC (P4) | `tools/agentic_tools.py` (`call()` API, AST import gate, 30s timeout), `prompts/prefixes/ptc.md`; router `execution_mode()` (Py+TS); loop_detector `detect_script()` |
+| Sandbox (P3) | `core/permissions.py` (presets + `resolve_inside` containment), `core/executor.py` (EP-8 ref impl; tool dispatch + locked journal), `config/run.json` (preset) |
+| PTC (P4) | `tools/agentic_tools.py` (`call()` API, AST import gate, 30s timeout, per-run context in `state/runs/`), `prompts/prefixes/ptc.md`; router `execution_mode()` (Py+TS); loop_detector `detect_script()` |
 | Hooks (P5) | `core/hooks.py` (real Claude Code decision schema), `config/hooks.json`, `hooks/deny_shell.py` example |
 | Replay (P6) | `tools/replay.py` (`--step/--json/--expand`) |
 | Web UI (P7) | `tools/web.py` (127.0.0.1:3080, http.server only) |
-| Tests | `tools/feature_gates_test.py`, `tools/ptc_hooks_gates_test.py`, `tools/ui_gates_test.py` (20 tests = gate 16) |
+| Tests | `tools/feature_gates_test.py`, `tools/ptc_hooks_gates_test.py`, `tools/ui_gates_test.py`, `tools/security_gates_test.py` (30 tests = gate 16) |
 
 ## C. Factory templates (`specs/08-factory.md`)
 

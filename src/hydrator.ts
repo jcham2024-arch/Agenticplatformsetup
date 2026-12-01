@@ -10,7 +10,7 @@
  * Sidecar: hydrator.md (invariant 8 — file >40 lines).
  */
 import { readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { resolveInside } from "./shared/paths.js";
 import type { RouteDecision } from "./shared/types.js";
 
 const BYTES_PER_TOKEN = 4;
@@ -61,7 +61,8 @@ export function hydrate(
   const targets =
     (decision.meta?.targets as readonly string[] | undefined) ?? [];
   for (const name of targets) {
-    const p = join(workspace, name);
+    const p = resolveInside(workspace, name);
+    if (p === null) continue; // outside the workspace: never read
     let size: number;
     try {
       size = statSync(p).size;
@@ -75,7 +76,12 @@ export function hydrate(
     }
     total += size;
     files.push([name, size]);
-    parts.push(readFileSync(p, "utf-8"));
+    try {
+      parts.push(readFileSync(p, "utf-8"));
+    } catch {
+      files.pop(); // vanished between stat and read: skip it
+      total -= size;
+    }
   }
   const estTokens = Math.floor(
     files.reduce((n, f) => n + f[1], 0) / BYTES_PER_TOKEN,

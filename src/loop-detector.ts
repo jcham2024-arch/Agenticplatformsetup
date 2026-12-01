@@ -10,7 +10,7 @@
  */
 import { readFileSync, readdirSync } from "node:fs";
 import type { LoopFinding, LoopKind, LoopTurn } from "./shared/types.js";
-import { pyFloat } from "./router.js";
+import { pyFloat } from "./shared/float.js";
 
 const STAGNATION_N = 3;
 const FAILURE_N = 2;

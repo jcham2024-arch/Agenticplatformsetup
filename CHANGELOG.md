@@ -6,6 +6,41 @@ EPs/fields/profiles; PATCH otherwise).
 
 ## [Unreleased]
 
+### Fixed (2026-12-01, security hardening pass)
+- Workspace containment: the hydrator, the wiki builder, and the Web UI now
+  resolve paths through one rule and refuse anything outside the workspace
+  (`src/shared/paths.ts`, `permissions.resolve_inside`). Symlinks are resolved
+  before the check.
+- Read tools (`read_file`, `ripgrep`) are workspace-scoped under read-only and
+  workspace-write presets; relative paths resolve against the workspace root,
+  not the process cwd.
+- Ledger append caches the last seq and takes an exclusive file lock, so
+  concurrent writers cannot duplicate or skip a seq.
+- PTC runs get one context file each (`state/runs/<run_id>.json`); two
+  concurrent runs no longer overwrite each other's permission preset.
+- Sidecar line counting no longer counts the trailing newline, so a file at
+  exactly 40 lines no longer fails the build.
+- Verify gate 15 records a FAIL check instead of crashing when the examples
+  directory is broken.
+- `examples/01-router-query/expected.json` gained `meta.execution_mode` — it
+  was stale since NEXT-001, which left gate 15 and the examples suite red.
+- MCP client: fixed the placeholder process assignment, and closing a client
+  now closes its pipes and waits for the process.
+- `engines.node` is now `>=20.13` to match `readdirSync({recursive:true})`.
+
+### Changed (2026-12-01, security hardening pass)
+- `pyFloat` moved to `src/shared/float.ts` (router re-exports it).
+- `examples.ts` and `rebuild.ts` import the shared canonical serializer
+  instead of holding private copies.
+- CI pins Node 20.13.
+
+### Added (2026-12-01, security hardening pass)
+- `tests/ts/paths.test.ts` — workspace containment for the helper, hydrator,
+  and wiki builder.
+- `.agent/tools/security_gates_test.py` — permission scoping, hydrator
+  traversal, Web UI path check, per-run context isolation, ledger seq, and an
+  MCP client/server round-trip. Gate 16 is now 30 tests across 4 suites.
+
 ### Added (2026-11-30, NEXT-001 phases 1-7)
 - MCP stdio server + client, stdlib-only (JSON-RPC 2.0, protocol 2026-07-28,
   stateless): tools route_decision / loop_detect / ledger_read; client

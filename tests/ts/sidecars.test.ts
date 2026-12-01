@@ -19,8 +19,21 @@ test("ts file over 40 lines without sidecar is a violation", () => {
     const { violations, checked } = scan(dir, dir);
     assert.deepEqual(checked.sort(), ["src/small.ts", "src/big.ts"].sort());
     const hit = violations.find((v) => v.includes("big.ts"));
-    assert.match(hit ?? "", /42 lines but no sidecar big\.md/);
+    assert.match(hit ?? "", /41 lines but no sidecar big\.md/);
     assert.ok(!violations.some((v) => v.includes("small.ts")));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a file of exactly 40 lines needs no sidecar", () => {
+  const dir = path.join(tmpdir(), `sidecars-edge-${Date.now()}`);
+  mkdirSync(path.join(dir, "src"), { recursive: true });
+  const body = Array.from({ length: 40 }, (_, i) => `line ${i}`).join("\n") + "\n";
+  writeFileSync(path.join(dir, "src", "edge.ts"), body);
+  try {
+    const { violations } = scan(dir, dir);
+    assert.deepEqual(violations, []);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

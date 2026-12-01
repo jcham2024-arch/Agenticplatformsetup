@@ -22,6 +22,12 @@ _spec = importlib.util.spec_from_file_location(
 _cj = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_cj)  # type: ignore[union-attr]
 
+_pspec = importlib.util.spec_from_file_location(
+    "permissions", pathlib.Path(__file__).resolve().parents[1] / "core" / "permissions.py")
+_perm = importlib.util.module_from_spec(_pspec)
+sys.modules["permissions"] = _perm  # required before exec: @dataclass resolves __module__
+_pspec.loader.exec_module(_perm)  # type: ignore[union-attr]
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / ".agent" / "prompts" / "docs-manifest.json"
 OUT = ROOT / "wiki"
@@ -61,9 +67,16 @@ def _md_to_html(text: str) -> str:
 
 
 def _check_links(manifest: list[dict]) -> list[str]:
-    """Broken internal src path = build failure (spec 11)."""
-    return [f"manifest src missing: {doc['src']}"
-            for doc in manifest if not (ROOT / doc["src"]).is_file()]
+    """Broken or escaping internal src path = build failure (spec 11)."""
+    errors: list[str] = []
+    for doc in manifest:
+        if _perm.resolve_inside(str(ROOT), doc["src"]) is None:
+            errors.append(f"manifest src escapes root: {doc['src']}")
+        elif not (ROOT / doc["src"]).is_file():
+            errors.append(f"manifest src missing: {doc['src']}")
+        if _perm.resolve_inside(str(OUT), doc["page"]) is None:
+            errors.append(f"manifest page escapes wiki root: {doc['page']}")
+    return errors
 
 
 def build() -> int:
@@ -87,7 +100,9 @@ def build() -> int:
             f"<p><a href=index.html>← wiki</a> / {html.escape(doc['layer'])}</p>"
             + _md_to_html(raw)
         )
-        (OUT / doc["page"]).write_text(page_html, encoding="utf-8")
+        page_path = pathlib.Path(_perm.resolve_inside(str(OUT), doc["page"])
+                                 or OUT / doc["page"])
+        page_path.write_text(page_html, encoding="utf-8")
         search.append({"title": doc["title"], "page": doc["page"],
                        "sha": sha, "layer": doc["layer"]})
         llms.append(f"- [{doc['title']}]({doc['page']}): {doc.get('summary', doc['title'])}")

@@ -17,6 +17,7 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { resolveInside } from "./shared/paths.js";
 
 export interface WikiDoc {
   layer: string;
@@ -98,7 +99,11 @@ export function buildWiki(
 
   mkdirSync(outDir, { recursive: true });
   for (const doc of manifest) {
-    const srcPath = join(root, doc.src);
+    const srcPath = resolveInside(root, doc.src);
+    if (srcPath === null) {
+      errors.push(`manifest src escapes root: ${doc.src}`);
+      continue;
+    }
     let raw: string;
     try {
       raw = readFileSync(srcPath, "utf-8");
@@ -106,7 +111,11 @@ export function buildWiki(
       errors.push(`manifest src missing: ${doc.src}`);
       continue;
     }
-    const pagePath = join(outDir, doc.page);
+    const pagePath = resolveInside(outDir, doc.page);
+    if (pagePath === null) {
+      errors.push(`manifest page escapes wiki root: ${doc.page}`);
+      continue;
+    }
     const html =
       `<!doctype html><meta charset=utf-8><title>${esc(doc.title)}</title>` +
       `<style>${CSS}</style>` +

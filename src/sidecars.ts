@@ -31,7 +31,9 @@ export function scan(srcDir: string, root: string = srcDir): SidecarScan {
       const rel = relative(root, full).replaceAll("\\", "/");
       if (["node_modules", "dist", ".git"].some((p) => rel.split("/").includes(p))) continue;
       checked.push(rel);
-      const lines = readFileSync(full, "utf-8").split("\n").length;
+      const text = readFileSync(full, "utf-8");
+      // Count content lines, not the trailing newline.
+      const lines = text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
       if (lines > 40) {
         const sidecar = full.replace(/\.ts$/, ".md");
         let has = false;

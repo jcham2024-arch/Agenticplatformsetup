@@ -139,12 +139,16 @@ export function runVerify(root: string, fixtures = true): VerifyResult {
     } catch (e) {
       checks.push({ name: "gate 14: export fixtures", ok: false, detail: (e as Error).message });
     }
-    const examples = runExamples(root);
-    checks.push({
-      name: "gate 15: examples end-to-end",
-      ok: examples.ok,
-      detail: examples.lines.filter((l) => l.startsWith("[FAIL]")).join("; ") || `${examples.lines.length} example(s) match expected`,
-    });
+    try {
+      const examples = runExamples(root);
+      checks.push({
+        name: "gate 15: examples end-to-end",
+        ok: examples.ok,
+        detail: examples.lines.filter((l) => l.startsWith("[FAIL]")).join("; ") || `${examples.lines.length} example(s) match expected`,
+      });
+    } catch (e) {
+      checks.push({ name: "gate 15: examples end-to-end", ok: false, detail: (e as Error).message });
+    }
   }
   for (const c of checks) {
     const status = c.ok ? "PASS" : "FAIL";

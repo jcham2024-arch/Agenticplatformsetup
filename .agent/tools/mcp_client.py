@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 import urllib.request
 from pathlib import Path
@@ -22,10 +23,9 @@ class McpStdioClient:
     """Client over a server subprocess (newline-delimited JSON-RPC)."""
 
     def __init__(self, command: str, args: list[str]) -> None:
-        self._proc = subprocess = None  # placeholder replaced below
-        import subprocess as sp
-        self._proc = sp.Popen([command, *args], stdin=sp.PIPE, stdout=sp.PIPE,
-                              text=True)
+        self._proc = subprocess.Popen(
+            [command, *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            text=True)
         self._next_id = 0
 
     def _send(self, obj: dict) -> None:
@@ -68,6 +68,11 @@ class McpStdioClient:
     def close(self) -> None:
         if self._proc:
             self._proc.terminate()
+            for stream in (self._proc.stdin, self._proc.stdout):
+                if stream is not None:
+                    stream.close()
+            self._proc.wait(timeout=5)
+            self._proc = None
 
 
 class McpHttpClient:

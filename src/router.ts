@@ -98,11 +98,9 @@ export function route(
   };
 }
 
-/** Python-faithful float rendering: json.dumps(round(x, 1)) keeps one decimal. */
-export function pyFloat(n: number): string {
-  const r = Math.round(n * 10) / 10;
-  return Number.isInteger(r) ? r.toFixed(1) : String(r);
-}
+/** Python-faithful float rendering — see src/shared/float.ts. */
+export { pyFloat } from "./shared/float.js";
+import { pyFloat } from "./shared/float.js";
 
 /**
  * Emit the distribution EXACTLY as Python json.dumps(sort_keys, compact) does,

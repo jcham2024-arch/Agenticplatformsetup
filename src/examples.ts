@@ -13,24 +13,8 @@ import { join } from "node:path";
 import { foldEvents } from "./rebuild.js";
 import { route } from "./router.js";
 import { detectLoops, worst } from "./loop-detector.js";
+import { canonicalJson } from "./shared/canonical.js";
 import type { LedgerEvent, LoopTurn } from "./shared/types.js";
-
-/** Canonical sorted-key JSON for byte-stable comparisons. */
-function canonical(value: unknown): string {
-  return JSON.stringify(sortValue(value));
-}
-
-function sortValue(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(sortValue);
-  if (value !== null && typeof value === "object") {
-    const out: Record<string, unknown> = {};
-    for (const k of Object.keys(value as Record<string, unknown>).sort()) {
-      out[k] = sortValue((value as Record<string, unknown>)[k]);
-    }
-    return out;
-  }
-  return value;
-}
 
 function readExpected(dir: string): unknown {
   return JSON.parse(readFileSync(join(dir, "expected.json"), "utf-8"));
@@ -74,8 +58,8 @@ export function runExamples(root: string): ExamplesResult {
     const dir = join(base, name);
     try {
       if (!existsSync(join(dir, "expected.json"))) throw new Error("no expected.json");
-      const actual = canonical(runExample(dir));
-      const expected = canonical(readExpected(dir));
+      const actual = canonicalJson(runExample(dir));
+      const expected = canonicalJson(readExpected(dir));
       if (actual !== expected) {
         lines.push(`[FAIL] example ${name}: output differs from expected.json`);
         failed += 1;

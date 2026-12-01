@@ -13,6 +13,8 @@ import re
 import subprocess
 import sys
 import uuid
+from contextlib import contextmanager
+from fcntl import LOCK_EX, LOCK_UN, flock
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -30,30 +32,62 @@ TOOL_NAMES = ("read_file", "write_file", "glob", "ripgrep", "run_command")
 _SKIP_DIRS = {"node_modules", ".git", "dist", "__pycache__"}
 
 
-def append_event(event: dict) -> None:
-    """Append ``event`` to the JSONL ledger, filling seq/ts/id."""
-    seq = 1
-    if LEDGER.exists():
-        last: dict | None = None
-        with LEDGER.open("r", encoding="utf-8") as handle:
-            for line in handle:
-                if line.strip():
-                    try:
-                        last = json.loads(line)
-                    except json.JSONDecodeError:
-                        continue
-        if isinstance(last, dict):
-            try:
-                seq = int(last.get("seq", 0)) + 1
-            except (TypeError, ValueError):
-                seq = 1
-    event.setdefault("id", uuid.uuid4().hex)
-    event.setdefault("schema_version", 1)
-    event["seq"] = seq
-    event["ts"] = datetime.now(timezone.utc).isoformat()
+_LAST_SEQ: dict[str, int] = {}
+
+
+def _read_last_seq() -> int:
+    """Seq of the last ledger line; 0 when the ledger is empty."""
+    if not LEDGER.exists():
+        return 0
+    last: dict | None = None
+    with LEDGER.open("r", encoding="utf-8") as handle:
+        for line in handle:
+            if line.strip():
+                try:
+                    last = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+    if isinstance(last, dict):
+        try:
+            return int(last.get("seq", 0))
+        except (TypeError, ValueError):
+            return 0
+    return 0
+
+
+@contextmanager
+def _ledger_lock():
+    """Hold an exclusive lock on the ledger file for the append."""
     LEDGER.parent.mkdir(parents=True, exist_ok=True)
-    with LEDGER.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(event) + "\n")
+    handle = LEDGER.open("a", encoding="utf-8")
+    try:
+        flock(handle.fileno(), LOCK_EX)
+        yield
+    finally:
+        flock(handle.fileno(), LOCK_UN)
+        handle.close()
+
+
+def append_event(event: dict) -> None:
+    """Append ``event`` to the JSONL ledger, filling seq/ts/id.
+
+    The last seq is cached per ledger path so an append does not re-read the
+    whole ledger. A file lock makes the read-modify-write atomic across
+    processes, so concurrent writers cannot duplicate or skip a seq.
+    """
+    key = str(LEDGER)
+    with _ledger_lock():
+        seq = _LAST_SEQ.get(key)
+        if seq is None:
+            seq = _read_last_seq()
+        event.setdefault("id", uuid.uuid4().hex)
+        event.setdefault("schema_version", 1)
+        event["seq"] = seq + 1
+        event["ts"] = datetime.now(timezone.utc).isoformat()
+        LEDGER.parent.mkdir(parents=True, exist_ok=True)
+        with LEDGER.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(event) + "\n")
+        _LAST_SEQ[key] = event["seq"]
 
 
 def _read_file(path: str, start: int | None, end: int | None) -> str:
@@ -74,10 +108,10 @@ def _glob(pattern: str, workspace_root: str) -> list[str]:
 
 
 def _ripgrep(pattern: str, search_path: str, workspace_root: str) -> list[dict[str, Any]]:
-    """Regex line search under root/search_path, capped at 200 matches."""
+    """Regex line search under search_path, capped at 200 matches."""
     compiled = re.compile(pattern)
     matches: list[dict[str, Any]] = []
-    base = os.path.join(workspace_root, search_path)
+    base = search_path
     for dirpath, dirnames, filenames in os.walk(base):
         dirnames[:] = [d for d in dirnames if d not in _SKIP_DIRS]
         for name in filenames:
@@ -110,15 +144,27 @@ def execute(call: "_p.ToolCall", preset: "_p.PermissionPreset", run_id: str,
     result: dict[str, Any] = {"ok": True}
     try:
         if tool == "read_file":
-            result["text"] = _read_file(args.get("path", ""), args.get("start"), args.get("end"))
+            path = _p.resolve_inside(workspace_root, args.get("path", ""))
+            if path is None:
+                result = {"ok": False, "error": "path outside workspace"}
+            else:
+                result["text"] = _read_file(path, args.get("start"), args.get("end"))
         elif tool == "write_file":
-            target = Path(args.get("path", ""))
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(args.get("content", ""), encoding="utf-8")
+            target = _p.resolve_inside(workspace_root, args.get("path", ""))
+            if target is None:
+                result = {"ok": False, "error": "path outside workspace"}
+            else:
+                path_obj = Path(target)
+                path_obj.parent.mkdir(parents=True, exist_ok=True)
+                path_obj.write_text(args.get("content", ""), encoding="utf-8")
         elif tool == "glob":
             result["matches"] = _glob(args.get("pattern", ""), workspace_root)
         elif tool == "ripgrep":
-            result["matches"] = _ripgrep(args.get("pattern", ""), args.get("path", "."), workspace_root)
+            search = _p.resolve_inside(workspace_root, args.get("path", "."))
+            if search is None:
+                result = {"ok": False, "error": "path outside workspace"}
+            else:
+                result["matches"] = _ripgrep(args.get("pattern", ""), search, workspace_root)
         elif tool == "run_command":
             proc = subprocess.run([args.get("cmd", ""), *args.get("args", [])],
                                   capture_output=True, text=True, timeout=30,

@@ -9,6 +9,7 @@ __pycache__/
 *.pyc
 node_modules/
 dist/
+.harness/
 
 # Local secrets (constitution rule 13)
 .agent/.env
