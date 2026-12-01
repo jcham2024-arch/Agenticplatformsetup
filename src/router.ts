@@ -27,6 +27,14 @@ const KEYWORDS: Record<string, number> = {
 
 const RELATIONAL = new Set(["vs", "between", "relate", "compared", "compare", "versus"]);
 
+// PTC (NEXT-001 Phase 4): batchable task shapes route PROGRAMMATIC.
+const PTC_HINTS = ["all ", "each ", "every ", "batch", "find and"];
+
+export function executionMode(query: string): string {
+  const q = query.toLowerCase();
+  return PTC_HINTS.some((h) => q.includes(h)) ? "PROGRAMMATIC" : "TRADITIONAL";
+}
+
 export function ruleMatch(query: string): [string, string] | null {
   const q = query.toLowerCase();
   if (q.startsWith("/") || q.endsWith(".md") || q.includes(".json")) return ["named-anchor", "STAIR"];
@@ -74,7 +82,8 @@ export function route(
     const tokens = rt === "DIRECT" ? 0 : 400;
     return {
       query, tier: "rule", ruleId, route: rt as RouteDecision["route"],
-      confidence: 1, tokens, ambiguous: false, meta: {},
+      confidence: 1, tokens, ambiguous: false,
+      meta: { execution_mode: executionMode(query) },
     };
   }
   const conf = classifierScore(query);

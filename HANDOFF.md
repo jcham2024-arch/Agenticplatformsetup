@@ -26,6 +26,18 @@
 | 5 | P5 verification | `CONTEXT.md`, edit dry run (`specs/_selfcheck-seed.md` + diff-log sc-0001…0004), session summary, this file |
 | 6 | P3-mem (v2) | `memory/` 3 tiers + 6 lessons + episodic chain, `ledger/events.jsonl` (backfilled), spec-gap + loop workflows (BUILD-STEPS §v2 steps 5–7) |
 | 7 | P6 TS runtime (2026-11-30) | `src/` 11 modules + sidecars, `tests/ts/` 11 suites (54 tests), fixtures (routing/loops/rebuild/export/hydrator), `examples/` 3, gates 11–15 green, all 8 CLI subcommands live — commits 83e25058…af229530 |
+| 8 | NEXT-001 features (2026-11-30) | MCP stdlib server+client, permission presets + executor (EP-8), PTC (`agentic_tools`), hooks, replay, Web UI, gate 16 (20 tests) — version 0.3.0, CI `feature-gates` job; see CONTEXT §B3 |
+
+## PENDING PUSH (read first, next agent)
+
+Local commit `f6b20c7` (feat(next001): MCP stdlib server+client, permission
+presets + executor, PTC, hooks, replay, web UI — gate 16; 27 files, v0.3.0)
+is committed on device `main` but NOT pushed: the app push fails while an
+agent chat is open (app bug), and password git push is unsupported. Action:
+push `main` to origin (app or Termux with token), then verify Actions run for
+`f6b20c7` is green (9 jobs incl. new `feature-gates`). Everything in the
+commit is verified on-device: npm test 56/56, verify.py --fixtures 0 failures
+(gate 16 PASS), ledger restored to HEAD after test pollution (nx-0002).
 
 ## What Remains
 

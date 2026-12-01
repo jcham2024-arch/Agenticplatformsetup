@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "note": "MCP servers the client may consume. transport=stdio spawns command+args; transport=http POSTs JSON-RPC to url. Offline default: only the local echo test server.",
+  "servers": [
+    {"name": "local", "transport": "stdio", "command": "python3",
+     "args": [".agent/tools/mcp_server.py"]}
+  ]
+}

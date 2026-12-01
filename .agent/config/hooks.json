@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "note": "Command hooks: JSON payload on stdin, decision JSON on stdout. Real decision schema: hookSpecificOutput.permissionDecision allow|deny|ask (+updatedInput). Deny > ask > allow.",
+  "hooks": [
+    {"event": "PreToolUse", "matcher": "run_command", "type": "command",
+     "command": "python3 .agent/hooks/deny_shell.py", "timeout": 5}
+  ]
+}

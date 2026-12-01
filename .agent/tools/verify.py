@@ -89,6 +89,11 @@ def _runnable_gates(fixtures: bool) -> list[tuple[str, bool, str]]:
     if fixtures:
         gates.append(("gate 11: routing fixtures",
                       [PY, str(AGENT / "tools" / "router.py"), "--verify-fixtures"]))
+        # NEXT-001 acceptance (item 16): feature gates for phases 1–7
+        # (MCP server, permissions, PTC, hooks, replay, web renderers).
+        gates.append(("gate 16: feature gates (NEXT-001)",
+                      [PY, "-m", "unittest", "discover", "-s", str(AGENT / "tools"),
+                       "-p", "*_gates_test.py", "-v"]))
     for name, cmd in gates:
         rc, out = _run(cmd)
         results.append((name, rc == 0, out.splitlines()[-1] if out else "(no output)"))
@@ -109,6 +114,7 @@ def main() -> int:
     # TS runner instead of claiming the work is missing.
     deferred = [
         "gates 12-15 loop/rebuild/export/examples — TS-side PASS; run: node dist/src/cli.js verify",
+        "MCP client live-server round-trip — stdlib client verified against echo fixture in gate 16 unit tests; external servers are config, not code",
     ]
     if not fixtures:
         deferred.insert(0, "gate 11 routing distribution (rerun with --fixtures)")

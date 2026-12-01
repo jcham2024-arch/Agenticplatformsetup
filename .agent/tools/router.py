@@ -96,6 +96,21 @@ def _classifier_score(query: str) -> float:
     return min(score, 0.95)
 
 
+_PTC_HINTS = ("all ", "each ", "every ", "batch", "find and")
+
+
+def execution_mode(query: str) -> str:
+    """PROGRAMMATIC when the task shape is batchable, else TRADITIONAL.
+
+    Deterministic keyword/shape check (PTC, NEXT-001 Phase 4) — additive to
+    route(): RouteDecision output is unchanged, so fixture parity holds.
+    """
+    q = query.lower()
+    if any(h in q for h in _PTC_HINTS):
+        return "PROGRAMMATIC"
+    return "TRADITIONAL"
+
+
 def _fuzzy_match(query: str, entries: list[str]) -> str | None:
     """Tier 3: substring match on basename + heading tokens (spec 10)."""
     q_tokens = set(query.lower().split())
@@ -116,7 +131,8 @@ def route(query: str, entries: list[str] | None = None) -> RouteDecision:
     hit = _rule_match(query)
     if hit:
         rule_id, rt = hit
-        return RouteDecision(query, "rule", rule_id, rt, 1.0, budget.get(rt, 200))
+        return RouteDecision(query, "rule", rule_id, rt, 1.0, budget.get(rt, 200),
+                             meta={"execution_mode": execution_mode(query)})
 
     conf = _classifier_score(query)
     if conf >= CONFIDENCE_FLOOR:

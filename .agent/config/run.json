@@ -1,0 +1,5 @@
+{
+  "schema_version": 1,
+  "permission_preset": "workspace-write",
+  "note": "Default run preset: read-only | workspace-write | full-access (see .agent/core/permissions.py)."
+}

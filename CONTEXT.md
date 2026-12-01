@@ -5,7 +5,24 @@ files they describe (constitution rule 10). Built through P5 (commits 7223c9df,
 repaired 07ffd5b9); v2 ingestion (PLAN-2, specs 13–15, scaffolding) landed
 2026-11-27; P3-mem landed 2026-11-27 (memory tiers, ledger, spec-gap/loop
 workflows); P2′→P6-alt pending (shell); **P6 TS runtime COMPLETE 2026-11-30 —
-gates 11–15 green, all 8 subcommands live (see §B2)**.
+gates 11–15 green, all 8 subcommands live (see §B2)**; **NEXT-001 phases 1–7
+COMPLETE 2026-11-30 — MCP server/client, permission presets + executor,
+PTC, hooks, replay, Web UI (see §B3)**.
+
+## Feature status (NEXT-001-R1, 2026-11-30)
+
+| Feature | Status |
+|---|---|
+| Python runtime | Complete |
+| TypeScript runtime | Complete |
+| MCP server (stdlib) | Complete |
+| MCP client (stdlib) | Complete |
+| Permission presets + executor | Complete |
+| Programmatic Tool Calling | Complete |
+| Hooks | Complete |
+| Replay | Complete |
+| Web UI | Complete |
+| Release | v0.3.0 |
 
 ## A. Always loaded (session start, in order)
 
@@ -44,6 +61,18 @@ gates 11–15 green, all 8 subcommands live (see §B2)**.
 | tests/ts | 11 suites, 54 tests: canonical, router, loop-detector, rebuild, hydrator, export, examples, wiki, sidecars, bootstrap, verify |
 | tests/fixtures | `routing/` (50 queries + golden), `loops/` (10 sessions), `rebuild/` (5 streams), `export/` (2 frames), `hydrator/` (3 files) |
 | examples/ | `01-router-query`, `02-stage-loop`, `03-rebuild` (README + input + expected.json each) |
+
+## B3. Feature layer (NEXT-001-R1; 2026-11-30)
+
+| Area | Files |
+|---|---|
+| MCP (P1/P2) | `tools/mcp_server.py` (JSON-RPC 2026-07-28 stdio, stateless), `tools/mcp_client.py` (stdio+HTTP client), `config/mcp.json` |
+| Sandbox (P3) | `core/permissions.py` (presets), `core/executor.py` (EP-8 ref impl; tool dispatch + journal), `config/run.json` (preset) |
+| PTC (P4) | `tools/agentic_tools.py` (`call()` API, AST import gate, 30s timeout), `prompts/prefixes/ptc.md`; router `execution_mode()` (Py+TS); loop_detector `detect_script()` |
+| Hooks (P5) | `core/hooks.py` (real Claude Code decision schema), `config/hooks.json`, `hooks/deny_shell.py` example |
+| Replay (P6) | `tools/replay.py` (`--step/--json/--expand`) |
+| Web UI (P7) | `tools/web.py` (127.0.0.1:3080, http.server only) |
+| Tests | `tools/feature_gates_test.py`, `tools/ptc_hooks_gates_test.py`, `tools/ui_gates_test.py` (20 tests = gate 16) |
 
 ## C. Factory templates (`specs/08-factory.md`)
 

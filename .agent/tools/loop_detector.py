@@ -96,3 +96,34 @@ def detect(turns: list[Turn]) -> list[Signal]:
 def worst(signals: list[Signal]) -> str:
     return "halt" if any(s.kind == "halt" for s in signals) else (
         "warning" if signals else "clear")
+
+
+SCRIPT_RUNTIME_WARNING_S = 25.0
+
+
+def detect_script(events: list[dict]) -> list[Signal]:
+    """Script-loop surface (NEXT-001 Phase 4): one execute_script call replaces
+    N tool calls, so the classic per-turn signals cannot see inside. Instead:
+    runtime threshold, repeated identical errors, and no-progress repeats."""
+    signals: list[Signal] = []
+    starts = [e for e in events if e.get("type") == "script_started"]
+    completed = any(e.get("type") == "script_completed" for e in events)
+    fails = [e for e in events if e.get("type") == "script_failed"]
+    for start in starts:
+        payload = start.get("payload") or {}
+        try:
+            runtime = float(payload.get("duration_s", 0))
+        except (TypeError, ValueError):
+            runtime = 0.0
+        if runtime >= SCRIPT_RUNTIME_WARNING_S:
+            signals.append(Signal("warning", "stagnation",
+                                  f"script runtime {runtime}s >= {SCRIPT_RUNTIME_WARNING_S}s"))
+    reasons = [str(f.get("payload", {}).get("reason", "")) for f in fails]
+    repeated = {r for r in reasons if r and reasons.count(r) >= 2}
+    for reason in sorted(repeated)[:1]:
+        signals.append(Signal("halt", "failure_persistence",
+                              f"same script error repeated: {reason[:60]}"))
+    if len(fails) >= 3 and not completed:
+        signals.append(Signal("halt", "repetition",
+                              f"{len(fails)} failed scripts with no completion"))
+    return signals

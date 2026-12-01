@@ -84,6 +84,17 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 -m unittest discover -s tests/extension_points -p '*_test.py' -v
 
+  feature-gates:
+    name: feature-gates (NEXT-001 phases 1-7)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s .agent/tools -p '*_gates_test.py' -v
+      - name: MCP stdio server smoke (newline-delimited JSON-RPC)
+        run: |
+          printf '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n' | \
+            python3 .agent/tools/mcp_server.py | grep -q route_decision
+
   python-baseline:
     name: python-baseline (G1 + G4; golden diff)
     runs-on: ubuntu-latest

@@ -6,6 +6,28 @@ EPs/fields/profiles; PATCH otherwise).
 
 ## [Unreleased]
 
+### Added (2026-11-30, NEXT-001 phases 1-7)
+- MCP stdio server + client, stdlib-only (JSON-RPC 2.0, protocol 2026-07-28,
+  stateless): tools route_decision / loop_detect / ledger_read; client
+  discovers and calls external servers via .agent/config/mcp.json.
+- Permission presets + executor surface (EP-8 reference impl):
+  .agent/core/permissions.py (read-only / workspace-write / full-access) and
+  executor.py — every tool call permission-checked then journaled.
+- Programmatic Tool Calling: .agent/tools/agentic_tools.py — model-written
+  scripts batch tool calls, only the printed JSON result reaches the model
+  (Anthropic code-execution pattern); AST import gate, 30s timeout, preset
+  enforced per call; router gains deterministic execution_mode; loop detector
+  gains a script surface (runtime threshold, repeated errors, no progress).
+- Lifecycle hooks: .agent/core/hooks.py — PreToolUse/PostToolUse/
+  PostToolUseFailure/SessionStart command hooks with the real Claude Code
+  decision schema (hookSpecificOutput.permissionDecision), deny > ask > allow.
+- Session replay: .agent/tools/replay.py — renders a run from the ledger
+  (--step/--json/--expand).
+- Stdlib-only Web UI: .agent/tools/web.py — read-only ledger/session/memory/
+  wiki/route/script pages on 127.0.0.1:3080 (http.server, no deps).
+- Gate 16 (verify.py --fixtures): 20 acceptance tests across phases 1-7
+  (3 suites, *_gates_test.py); CI feature-gates job + MCP smoke check.
+
 ### Added (2026-11-30, audit APS-AUDIT-002-R1)
 - CI `typescript` job now live on GitHub (typecheck + full npm test suite +
   router parity vs golden) — the Termux-verified suite is enforced on every
