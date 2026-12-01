@@ -86,13 +86,14 @@ own CONTEXT.md.
 
 | Path | State |
 |---|---|
-| `.agent/logs/diff-log.jsonl` | 15 entries (sc-0001…0004, fx-0001…0004, m3-0001…0004, p6-0001…0003) — append-only; every mutation journals here |
+| `.agent/logs/diff-log.jsonl` | 30 entries (sc-0001…0004, fx-0001…0004, m3-0001…0004, p6-0001…0003, nx-0001…0002, sec-0001…0009) — append-only; every mutation journals here |
 | `.agent/logs/journal.md` | header only — work/error/lesson/decision entries |
 | `.agent/logs/ci-runs.md` | header + legend |
 | `.agent/logs/INCIDENTS.md` | header + legend |
 | `.agent/logs/sessions/2026-11-26-p1-p5-build.md` | P1–P5 build session summary |
 | `.agent/logs/builds/` | created at first build/check output — 2026-11-28 Python gate runs + 2026-11-30 TS runs (ts-test, loop, rebuild, hydrator, verify, export, examples) |
 | `.agent/logs/sessions/2026-11-30-p6-completion.md` | P6 TS completion session summary |
+| `.agent/logs/sessions/2026-12-01-security-hardening.md` | security hardening pass (containment, run-context isolation, stale golden fix) |
 
 ## E. State + runs (regenerable / durable)
 
