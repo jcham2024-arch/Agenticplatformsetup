@@ -112,6 +112,8 @@ own CONTEXT.md.
 | `specs/01…12` | framework, edit-protocol, diff-log+rebuild, roles+protocol, constitution draft, observation+recovery, logging+benchmarks, factory, TS runtime, context routing, documentation, Apex merge |
 | `specs/13…15` | memory+ledger (tiered memory, events.jsonl), extension points (EP-1…8, portability), Python stdlib runtime (P6-alt) |
 | [instructions/BUILD-STEPS.md](instructions/BUILD-STEPS.md) | Ordered build steps P1–P6 + §v2 remaining phases (P1′→P3-mem→P2′→P4′→P5′→P6-alt→P6→P7) |
+| [RUN-PROTOCOL.md](RUN-PROTOCOL.md) | Binding run protocol (WA-PROTOCOL-001); split parts under `docs/run-protocol/` |
+| [docs/superpowers/plans/2026-12-02-mcp-hooks-replay-conformance.md](docs/superpowers/plans/2026-12-02-mcp-hooks-replay-conformance.md) | APS-FEATURES-001 conformance plan; split parts under the same directory |
 | [HANDOFF.md](HANDOFF.md) | State transfer: built changes, what remains, unresolved, next-agent notes |
 | `specs/_selfcheck-seed.md` | Edit-protocol dry-run artifact (P5 step 20) |
 | [docs/DIAGNOSTIC-P0.md](docs/DIAGNOSTIC-P0.md) | Phase-0 diagnostic: state vs upgrade tree, gaps, drifts fixed |
