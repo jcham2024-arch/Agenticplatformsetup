@@ -97,3 +97,48 @@ Python gates 30/30, `verify.py --fixtures` 0 failures, TS verify 0 failures.
   fallback).
 - Don't: trust a green claim without the CI run id — run 46568656722 was red
   while HANDOFF claimed it was green.
+
+## Phase 1 agent-loop incident — TypeScript MCP CLI keepalive
+
+During APS-FEATURES-001 Phase 1, the agent repeatedly edited the same
+`src/cli.ts` MCP keepalive block without making a verified behavioral change.
+The issue was that stdin lifecycle ownership was split between `src/cli.ts`
+and `src/mcp-server.ts`: the CLI tried several equivalent combinations of
+`process.exit`, `process.stdin.resume()`, and a `close` handler while the
+server module already registered stdin `data`/`end`/`close` handlers. Because
+each edit changed syntax rather than the root-cause hypothesis, the next
+verification exposed another variation and triggered another edit.
+
+This matched the framework's repetition signal: same file, same action,
+similar result, with no change to the underlying hypothesis. The agent stopped
+after the user identified the loop. The intended final ownership is:
+
+- `src/mcp-server.ts` owns stdin framing, `data`/`end`/`close` handlers, and
+  `process.stdin.resume()`.
+- `src/cli.ts` validates `mcp serve` arguments and avoids immediate
+  `process.exit(0)` for the successful server path.
+
+To avoid repeating this failure:
+
+1. Before editing a lifecycle boundary, identify the single owner of the
+   resource. Do not register duplicate stdin or shutdown handlers.
+2. After the second equivalent-looking edit, stop changing code. Re-read the
+   full function and state the root-cause hypothesis before another edit.
+3. Change the hypothesis between attempts. Equivalent rewrites are another
+   loop, not a diagnosis.
+4. Use one targeted verification command immediately after each edit. If the
+   same symptom remains, inspect ownership and event ordering rather than
+   toggling code.
+5. Apply the loop workflow in `.agent/behaviors/workflows/handling-a-loop.md`:
+   warning after the first repeated action, halt after the second, record the
+   signal, and change approach before continuing.
+6. Keep the failed variants out of the diff. The incident and intended shape
+   belong here; only the verified final implementation belongs in source.
+
+Phase 1 was not committed after this incident. The intended `undefined` return
+for a successful `mcp serve` path in `src/cli.ts` received one clean recovery
+verification: TypeScript initialize smoke exit 0, Python 40/40 feature tests,
+8/8 MCP TypeScript tests, all 13 compiled TypeScript suites passed individually,
+Python and TypeScript verifiers with 0 failures, route parity OK, and
+`git diff --check` exit 0. Phase 1 may now be committed; Phase 2 still requires
+separate approval.

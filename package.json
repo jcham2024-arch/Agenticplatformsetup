@@ -6,7 +6,7 @@
   "scripts": {
     "typecheck": "node node_modules/typescript/lib/tsc.js --noEmit",
     "build": "node node_modules/typescript/lib/tsc.js",
-    "test": "node node_modules/typescript/lib/tsc.js && node --test --test-concurrency=1 dist/tests/ts/canonical.test.js dist/tests/ts/router.test.js dist/tests/ts/loop-detector.test.js dist/tests/ts/rebuild.test.js dist/tests/ts/hydrator.test.js dist/tests/ts/export.test.js dist/tests/ts/examples.test.js dist/tests/ts/wiki.test.js dist/tests/ts/sidecars.test.js dist/tests/ts/bootstrap.test.js dist/tests/ts/verify.test.js dist/tests/ts/paths.test.js",
+    "test": "node node_modules/typescript/lib/tsc.js && node --test --test-concurrency=1 dist/tests/ts/canonical.test.js dist/tests/ts/router.test.js dist/tests/ts/loop-detector.test.js dist/tests/ts/rebuild.test.js dist/tests/ts/hydrator.test.js dist/tests/ts/export.test.js dist/tests/ts/examples.test.js dist/tests/ts/wiki.test.js dist/tests/ts/sidecars.test.js dist/tests/ts/bootstrap.test.js dist/tests/ts/verify.test.js dist/tests/ts/paths.test.js dist/tests/ts/mcp-server.test.js",
     "bootstrap": "node dist/src/cli.js bootstrap",
     "verify": "node dist/src/cli.js verify",
     "router:parity": "node dist/src/cli.js router --verify-fixtures"

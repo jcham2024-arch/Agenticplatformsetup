@@ -2,8 +2,8 @@
 
 ## Purpose
 
-Single CLI entry dispatching eight subcommands (ADR-0005): bootstrap, router,
-hydrator, rebuild, loop-detector, build-wiki, sidecars, verify. Same names,
+Single CLI entry dispatching nine subcommands (ADR-0005): bootstrap, router,
+hydrator, rebuild, loop-detector, build-wiki, sidecars, verify, mcp. Same names,
 flags, and exit codes as the Python twins. `node dist/cli.js` is the alternative
 entry; `bootstrap.py` remains the default (PLAN-2 §8).
 
@@ -14,14 +14,16 @@ entry; `bootstrap.py` remains the default (PLAN-2 §8).
 - `router` is LIVE (P6.3): single-query routing + `--verify-fixtures` parity
   runner that prints the Python-identical distribution and exits 0/1 on the
   gate verdict.
-- P6.4–P6.5: ALL eight subcommands LIVE (router, loop-detector, rebuild,
+- P6.4–P6.5: ALL eight original subcommands LIVE (router, loop-detector, rebuild,
   hydrator, sidecars, build-wiki, bootstrap, verify) — no stubs remain;
   `verify --no-fixtures` skips gates 11–14 and prints them DEFERRED.
+- APS-FEATURES-001 adds `mcp serve --transport stdio`; unsupported transports
+  exit 2 without a fallback. The MCP command stays alive until stdin closes.
 
 ## Invariants enforced
 
 - Same subcommand names/flags/exit codes as Python — G7–G13 parity depends on it.
-- Usage text lists all eight subcommands (help contract).
+- Usage text lists all nine subcommands (help contract).
 
 ## Edge cases
 

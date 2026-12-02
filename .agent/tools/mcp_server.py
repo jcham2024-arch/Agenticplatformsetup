@@ -1,12 +1,9 @@
-"""MCP stdio server (NEXT-001 Phase 1) — stdlib-only, protocol 2026-07-28.
+"""MCP stdio server (APS-FEATURES-001 Phase 1) — stdlib only.
 
-Stateless per spec: no initialize handshake required, no sessions. Wire =
-newline-delimited JSON-RPC 2.0 over stdin/stdout. Zero dependencies (ADR-0003).
-
-Tools: route_decision, loop_detect, ledger_read — thin adapters over the
-existing Python twins so MCP output matches them byte-for-byte.
+Protocol 2026-07-28. Wire = newline-delimited JSON-RPC 2.0 over
+stdin/stdout; diagnostics go to stderr. Tools are thin adapters over
+the existing Python runtime.
 """
-
 from __future__ import annotations
 
 import importlib.util
@@ -18,14 +15,14 @@ from typing import Any
 HERE = Path(__file__).resolve().parent
 AGENT = HERE.parent
 PROTOCOL_VERSION = "2026-07-28"
+LEDGER = AGENT / "ledger" / "events.jsonl"
 
 
 def _load(name: str):
-    """Import a sibling tool module by file path (no package needed)."""
     spec = importlib.util.spec_from_file_location(name, HERE / f"{name}.py")
     mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod  # required before exec: @dataclass resolves __module__
-    spec.loader.exec_module(mod)  # type: ignore[union-attr]
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
     return mod
 
 
@@ -34,66 +31,92 @@ def _version() -> str:
     return vf.read_text(encoding="utf-8").strip() if vf.is_file() else "unknown"
 
 
-def tool_route_decision(task_description: str) -> str:
-    """Route a task and return the RouteDecision payload as JSON."""
+def tool_route_decision(task_description: str) -> dict[str, Any]:
     router = _load("router")
-    return json.dumps(router.route(task_description).to_payload())
+    return router.route(task_description).to_payload()
 
 
-def tool_loop_detect(turns: list[dict]) -> str:
-    """Detect loop signals over a posted turn list."""
-    detector = _load("loop_detector")
-    norm = [{k: t.get(k) for k in ("tree_sha", "status", "failure_signature",
-                                   "tool", "tool_args", "text")} for t in turns]
-    signals = detector.detect(norm)
-    return json.dumps({"signals": [{"kind": s.kind, "signal": s.signal,
-                                    "detail": s.detail} for s in signals],
-                       "worst": detector.worst(signals)})
-
-
-def tool_ledger_read(run_id: str, limit: int = 50) -> str:
-    """Return the last ``limit`` ledger events for ``run_id`` (oldest first)."""
-    ledger = AGENT / "ledger" / "events.jsonl"
-    if not ledger.is_file():
-        return "[]"
-    found = []
-    for line in ledger.read_text(encoding="utf-8").splitlines():
+def tool_loop_detect(session_id: str) -> dict[str, Any] | None:
+    """Return a persisted signal for a session, or null when none exists."""
+    if not session_id:
+        return None
+    if not LEDGER.is_file():
+        return None
+    events = []
+    for line in LEDGER.read_text(encoding="utf-8").splitlines():
         if not line.strip():
             continue
         try:
-            ev = json.loads(line)
+            event = json.loads(line)
         except json.JSONDecodeError:
             continue
-        if ev.get("run_id") == run_id:
-            found.append(ev)
-    return json.dumps(found[-limit:] if limit > 0 else found)
+        if event.get("run_id") == session_id and event.get("type") == "loop_signal":
+            events.append(event)
+    if not events:
+        return None
+    payload = events[-1].get("payload") or {}
+    return payload if isinstance(payload, dict) else None
+
+
+def tool_memory_query(tier: str, query: str = "") -> list[dict[str, Any]]:
+    memory = _load("memory")
+    return memory.query(tier, query)
+
+
+def tool_ledger_read(run_id: str, limit: int = 10) -> list[dict[str, Any]]:
+    if not isinstance(limit, int) or isinstance(limit, bool) or limit <= 0:
+        raise ValueError("limit must be a positive integer")
+    if not LEDGER.is_file():
+        return []
+    found = []
+    for line in LEDGER.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if event.get("run_id") == run_id:
+            found.append(event)
+    return found[-limit:]
 
 
 TOOLS = [
     {"name": "route_decision",
-     "description": "Classify a task; returns the typed RouteDecision payload.",
+     "description": "Classify a task; return the typed RouteDecision payload.",
      "inputSchema": {"type": "object", "required": ["task_description"],
                      "properties": {"task_description": {"type": "string"}}}},
     {"name": "loop_detect",
-     "description": "Detect stagnation/failure/repetition/intent-gap signals over turns.",
-     "inputSchema": {"type": "object", "required": ["turns"],
-                     "properties": {"turns": {"type": "array",
-                                              "items": {"type": "object"}}}}},
+     "description": "Return the persisted loop signal for a session, or null.",
+     "inputSchema": {"type": "object", "required": ["session_id"],
+                     "properties": {"session_id": {"type": "string"}}}},
+    {"name": "memory_query",
+     "description": "Query working, episodic, or semantic memory.",
+     "inputSchema": {"type": "object", "required": ["tier", "query"],
+                     "properties": {"tier": {"type": "string",
+                                             "enum": ["working", "episodic", "semantic"]},
+                                    "query": {"type": "string"}}}},
     {"name": "ledger_read",
      "description": "Read the last N ledger events for a run.",
      "inputSchema": {"type": "object", "required": ["run_id"],
                      "properties": {"run_id": {"type": "string"},
-                                    "limit": {"type": "integer", "default": 50}}}},
+                                    "limit": {"type": "integer", "default": 10}}}},
 ]
 
 
-def _dispatch_tool(name: str, args: dict) -> str:
+def _dispatch_tool(name: str, args: dict) -> Any:
     if name == "route_decision":
         return tool_route_decision(str(args.get("task_description", "")))
     if name == "loop_detect":
-        return tool_loop_detect(list(args.get("turns", [])))
+        return tool_loop_detect(str(args.get("session_id", "")))
+    if name == "memory_query":
+        return tool_memory_query(str(args.get("tier", "")),
+                                 str(args.get("query", "")))
     if name == "ledger_read":
-        return tool_ledger_read(str(args.get("run_id", "")), int(args.get("limit", 50)))
+        limit = args.get("limit", 10)
+        if not isinstance(limit, int) or isinstance(limit, bool):
+            raise ValueError("limit must be a positive integer")
+        return tool_ledger_read(str(args.get("run_id", "")), limit)
     raise KeyError(name)
 
 
@@ -107,12 +130,12 @@ def _error(msg_id: Any, code: int, message: str) -> str:
 
 
 def handle(msg: dict) -> str | None:
-    """Handle one JSON-RPC message; None for notifications (no id)."""
+    """Handle one JSON-RPC message; None for notifications."""
     method = str(msg.get("method", ""))
     msg_id = msg.get("id")
     params = msg.get("params") or {}
     if msg_id is None:
-        return None  # notification — spec: no response
+        return None
     if method == "initialize":
         return _result(msg_id, {
             "protocolVersion": PROTOCOL_VERSION,
@@ -125,16 +148,17 @@ def handle(msg: dict) -> str | None:
         return _result(msg_id, {"tools": TOOLS})
     if method == "tools/call":
         try:
-            text = _dispatch_tool(str(params.get("name", "")),
-                                  dict(params.get("arguments") or {}))
+            value = _dispatch_tool(str(params.get("name", "")),
+                                   dict(params.get("arguments") or {}))
         except KeyError:
             return _error(msg_id, -32602, f"unknown tool: {params.get('name')}")
-        return _result(msg_id, {"content": [{"type": "text", "text": text}]})
+        except (TypeError, ValueError) as exc:
+            return _error(msg_id, -32602, str(exc))
+        return _result(msg_id, {"content": [{"type": "text", "text": json.dumps(value)}]})
     return _error(msg_id, -32601, f"method not found: {method}")
 
 
 def main() -> int:
-    """Serve newline-delimited JSON-RPC over stdin/stdout until EOF."""
     for line in sys.stdin:
         if not line.strip():
             continue

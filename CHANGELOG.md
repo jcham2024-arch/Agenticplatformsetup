@@ -6,6 +6,13 @@ EPs/fields/profiles; PATCH otherwise).
 
 ## [Unreleased]
 
+### Added (2026-12-02, APS-FEATURES-001 Phase 1)
+- Four-tool stdlib MCP server: `route_decision`, `loop_detect`, `memory_query`,
+  and `ledger_read`.
+- Read-only tiered memory query restricted to `.agent/memory`.
+- Python `wa mcp serve --transport stdio` dispatcher and TypeScript CLI twin.
+- TypeScript MCP server parity tests.
+
 ### Fixed (2026-12-01, architecture audit — hook layer)
 - The configured `PreToolUse` hook never fired. Its command was passed as a
   single argv entry, so `python3 .agent/hooks/deny_shell.py` failed with

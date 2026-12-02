@@ -18,6 +18,7 @@ import { runFixtures, route } from "./router.js";
 import { sidecarsCheck } from "./sidecars.js";
 import { runVerify } from "./verify.js";
 import { buildWiki, wikiCheck } from "./wiki.js";
+import { serveMcpStdio } from "./mcp-server.js";
 
 // Repo-root-relative fixture path, resolved from this module — cwd-independent.
 const ROUTING_FIXTURE = new URL("../../tests/fixtures/routing/routing-50.json", import.meta.url);
@@ -30,7 +31,7 @@ function repoRoot(): string {
 
 const SUBCOMMANDS = [
   "bootstrap", "router", "hydrator", "rebuild",
-  "loop-detector", "build-wiki", "sidecars", "verify",
+  "loop-detector", "build-wiki", "sidecars", "verify", "mcp",
 ] as const;
 
 type Subcommand = (typeof SUBCOMMANDS)[number];
@@ -106,7 +107,22 @@ function buildWikiCmd(args: string[]): number {
   return 0;
 }
 
-function main(argv: string[]): number {
+function mcpCmd(args: string[]): number {
+  if (args[0] !== "serve") {
+    console.error("error: mcp requires the serve action");
+    return 2;
+  }
+  const transportIndex = args.indexOf("--transport");
+  const transport = transportIndex >= 0 ? args[transportIndex + 1] : "stdio";
+  if (transport !== "stdio") {
+    console.error(`error: unsupported MCP transport: ${transport ?? ""}`);
+    return 2;
+  }
+  serveMcpStdio();
+  return 0;
+}
+
+function main(argv: string[]): number | undefined {
   const [sub, ...rest] = argv;
   if (!sub || sub === "--help" || sub === "-h") {
     console.log(usage());
@@ -146,7 +162,12 @@ function main(argv: string[]): number {
       for (const line of lines) console.log(line);
       return exit;
     }
+    case "mcp": {
+      const exit = mcpCmd(rest);
+      return exit === 0 ? undefined : exit;
+    }
   }
 }
 
-process.exit(main(process.argv.slice(2)));
+const exitCode = main(process.argv.slice(2));
+if (exitCode !== undefined) process.exit(exitCode);
