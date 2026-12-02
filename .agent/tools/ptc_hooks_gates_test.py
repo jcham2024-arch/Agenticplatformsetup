@@ -99,7 +99,9 @@ class TestHooks(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         mod = _load("hooks", AGENT / "core" / "hooks.py")
-        mod._e.LEDGER = Path(self.tmp.name) / "events.jsonl"
+        self.executor = _load("executor", AGENT / "core" / "executor.py")
+        self.executor.LEDGER = Path(self.tmp.name) / "events.jsonl"
+        self.perms = _load("permissions", AGENT / "core" / "permissions.py")
         hook = Path(self.tmp.name) / "deny.py"
         hook.write_text(
             "import json,sys\n"
@@ -114,13 +116,11 @@ class TestHooks(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_deny_blocks_and_journals(self):
+    def test_deny_blocks(self):
         out = self.registry.fire("PreToolUse", {"tool": "run_command",
                                                 "args": {"cmd": "rm"},
                                                 "run_id": "run-h"})
         self.assertEqual(out["decision"], "deny")
-        ledger = Path(self.tmp.name, "events.jsonl").read_text()
-        self.assertIn("hook_denied", ledger)
 
     def test_no_hooks_allows(self):
         self.registry.hooks = []
@@ -132,6 +132,30 @@ class TestHooks(unittest.TestCase):
                                 "type": "command", "command": "exit 1", "timeout": 5}]
         out = self.registry.fire("PreToolUse", {"tool": "read_file"})
         self.assertEqual(out["decision"], "allow")
+        # A broken hook must not block the agent, but it must not be silent.
+        self.assertTrue(out["failures"])
+
+    def test_executor_honors_a_denying_hook(self):
+        self.executor._hb._h.HookRegistry = lambda *a, **k: self.registry
+        call = self.perms.ToolCall(tool="run_command",
+                                   args={"cmd": "rm", "args": ["-rf", "/"]})
+        out = self.executor.execute(call, self.perms.PermissionPreset.FULL_ACCESS,
+                                    "run-h", self.tmp.name)
+        self.assertFalse(out["ok"])
+        self.assertTrue(out["denied"])
+        self.assertIn("rm-rf blocked", out["reason"])
+        ledger = Path(self.tmp.name, "events.jsonl").read_text()
+        self.assertIn("hook_denied", ledger)
+
+    def test_executor_allows_when_the_hook_allows(self):
+        self.registry.hooks = []
+        self.executor._hb._h.HookRegistry = lambda *a, **k: self.registry
+        Path(self.tmp.name, "f.txt").write_text("x", encoding="utf-8")
+        call = self.perms.ToolCall(tool="read_file", args={"path": "f.txt"})
+        out = self.executor.execute(call, self.perms.PermissionPreset.READ_ONLY,
+                                    "run-h", self.tmp.name)
+        self.assertTrue(out["ok"], out)
+        self.assertEqual(out["text"], "x")
 
 
 if __name__ == "__main__":

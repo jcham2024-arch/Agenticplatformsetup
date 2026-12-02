@@ -4,25 +4,23 @@ Real decision schema (verified against code.claude.com/docs/en/hooks):
 {"hookSpecificOutput": {"hookEventName": ..., "permissionDecision":
 "allow"|"deny"|"ask", "permissionDecisionReason": str, "updatedInput": {...}}}
 Precedence: deny > ask > allow. Hook failures never raise.
+
+This module has no dependency on the executor: the executor imports the
+registry and journals the outcome. Keeping the direction one-way avoids a
+circular import and keeps the registry testable on its own.
 """
 
 from __future__ import annotations
 
-import importlib.util
 import json
+import shlex
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
-
-_spec = importlib.util.spec_from_file_location(
-    "executor", Path(__file__).resolve().parent / "executor.py")
-_e = importlib.util.module_from_spec(_spec)
-sys.modules["executor"] = _e  # required before exec: dataclasses resolve __module__
-_spec.loader.exec_module(_e)  # type: ignore[union-attr]
-
 CONFIG = Path(__file__).resolve().parents[2] / ".agent" / "config" / "hooks.json"
+WORKSPACE_ROOT = Path(__file__).resolve().parents[2]
 _PRECEDENCE = {"allow": 0, "ask": 1, "deny": 2}
 
 
@@ -65,41 +63,62 @@ class HookRegistry:
                 found.append(hook)
         return found
 
+    def _run(self, cmd: str, payload: dict[str, Any], timeout: float) -> Any:
+        """Run one hook command; return its parsed decision.
+
+        The command is split into argv — a config value like
+        "python3 hook.py" is a command line, not one path. It runs with the
+        workspace root as cwd, so a relative script path resolves. A non-zero
+        exit is a failure, never read as an allow.
+        """
+        argv = shlex.split(cmd)
+        if not argv:
+            raise ValueError("empty hook command")
+        try:
+            proc = subprocess.run(argv, input=json.dumps(payload),
+                                  capture_output=True, text=True,
+                                  timeout=timeout, cwd=str(WORKSPACE_ROOT))
+        except OSError:
+            # No shebang support (Termux has no /usr/bin/env) or not
+            # executable: run a Python script through this interpreter. The
+            # script may be the command itself or an argument after it.
+            idx = next((i for i, a in enumerate(argv) if a.endswith(".py")), None)
+            if idx is None:
+                raise
+            proc = subprocess.run([sys.executable, argv[idx], *argv[idx + 1:]],
+                                  input=json.dumps(payload),
+                                  capture_output=True, text=True,
+                                  timeout=timeout, cwd=str(WORKSPACE_ROOT))
+        if proc.returncode != 0:
+            raise RuntimeError(f"exit {proc.returncode}: {proc.stderr.strip()[:200]}")
+        return json.loads(proc.stdout) if proc.stdout.strip() else {}
+
     def fire(self, event: str, payload: dict[str, Any]) -> dict[str, Any]:
-        """Fire matching hooks; aggregate decisions; never raise."""
+        """Fire matching hooks; aggregate decisions; never raise.
+
+        Returns the decision, the winning reason, the merged updatedInput,
+        and the list of hooks that failed (a failure is never silent — the
+        caller journals it).
+        """
         decision, reason, updated = "allow", None, None
+        failures: list[str] = []
         for hook in self._matching(event, payload):
             try:
                 timeout = float(hook.get("timeout", 5))
-                cmd = hook["command"]
-                try:
-                    proc = subprocess.run([cmd], input=json.dumps(payload),
-                                          capture_output=True, text=True,
-                                          timeout=timeout)
-                except OSError:
-                    # No shebang support (Termux has no /usr/bin/env) or not
-                    # executable: run Python hooks through this interpreter.
-                    if cmd.endswith(".py"):
-                        proc = subprocess.run([sys.executable, cmd],
-                                              input=json.dumps(payload),
-                                              capture_output=True, text=True,
-                                              timeout=timeout)
-                    else:
-                        raise
-                out = json.loads(proc.stdout) if proc.stdout.strip() else {}
+                out = self._run(str(hook["command"]), payload, timeout)
                 d, r, u = _decision_from_output(out)
-            except (OSError, json.JSONDecodeError, subprocess.TimeoutExpired, KeyError):
-                continue  # hook failure = non-blocking allow
+            except (OSError, ValueError, RuntimeError, json.JSONDecodeError,
+                    subprocess.TimeoutExpired, KeyError) as exc:
+                # A broken hook must not block the agent, but it must not be
+                # invisible either — the caller journals it.
+                failures.append(f"{hook.get('command', '?')}: {exc}")
+                continue
             if _PRECEDENCE[d] > _PRECEDENCE[decision]:
                 decision, reason = d, r or reason
             if u is not None:
                 updated = u
-        if decision == "deny":
-            _e.append_event({"schema_version": 1, "run_id": payload.get("run_id", "hooks"),
-                             "type": "hook_denied",
-                             "payload": {"event": event, "reason": reason}})
         return {"decision": decision, "reasons": [reason] if reason else [],
-                "updatedInput": updated}
+                "updatedInput": updated, "failures": failures}
 
     def fire_session_start(self, run_id: str) -> dict[str, Any]:
         """SessionStart hook: inject context, validate workspace."""

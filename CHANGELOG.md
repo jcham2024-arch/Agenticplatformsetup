@@ -6,6 +6,31 @@ EPs/fields/profiles; PATCH otherwise).
 
 ## [Unreleased]
 
+### Fixed (2026-12-01, architecture audit — hook layer)
+- The configured `PreToolUse` hook never fired. Its command was passed as a
+  single argv entry, so `python3 .agent/hooks/deny_shell.py` failed with
+  ENOENT, and the fallback ran a file literally named that string (rc=2,
+  empty stdout) — which was read as "allow". The hook has never denied
+  anything. The command is now split into argv and runs with the workspace
+  root as cwd; a non-zero exit is a failure, never a silent allow.
+- Nothing called the hook registry: the executor had no hook path, so a
+  configured deny gated nothing. The executor now fires `PreToolUse` before
+  the permission check, honors `deny` and `ask`, applies a hook's
+  `updatedInput` to both the permission check and the tool, and journals
+  `hook_denied` / `hook_ask` / `hook_failed`.
+- A hook that fails is still non-blocking, but it is no longer invisible —
+  the failure is returned and journaled.
+- `hooks.py` no longer imports the executor; the dependency is one-way.
+- `executor.py` crossed the 200-line cap with the wiring. The journal moved
+  to `core/ledger.py` and the hook bridge to `core/hook_bridge.py`
+  (executor.py 237 -> 165 lines).
+
+### Changed (2026-12-01, architecture audit — hook layer)
+- `config/hooks.json` ships an empty hook list. The permission preset is the
+  enforced boundary; hooks are an optional layer for per-tool policy. The
+  default no longer denies `run_command`, a tool the framework exposes.
+- Gate 16 is now 32 tests across 4 suites.
+
 ### Fixed (2026-12-01, security hardening pass)
 - Workspace containment: the hydrator, the wiki builder, and the Web UI now
   resolve paths through one rule and refuse anything outside the workspace

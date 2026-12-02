@@ -1,29 +1,37 @@
 """Executor surface for agent tools (NEXT-001 Phase 3; EP-8 reference impl).
 
-Every ToolCall passes permissions.check_permission first; DENY/ASK never
-execute. Results are journaled to the ledger as tool_call events. Never raises.
+Every ToolCall passes the hook bridge, then permissions.check_permission;
+DENY/ASK never execute. Results are journaled to the ledger as tool_call events.
+Never raises.
+
+The journal lives in ledger.py; the hook bridge lives in hook_bridge.py. This
+module holds only the tool surface: dispatch, permission, journal.
 """
 
 from __future__ import annotations
 
 import importlib.util
-import json
 import os
 import re
 import subprocess
 import sys
-import uuid
-from contextlib import contextmanager
-from fcntl import LOCK_EX, LOCK_UN, flock
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-_spec = importlib.util.spec_from_file_location(
-    "permissions", Path(__file__).resolve().parent / "permissions.py")
-_p = importlib.util.module_from_spec(_spec)
-sys.modules["permissions"] = _p  # required before exec: @dataclass resolves __module__
-_spec.loader.exec_module(_p)  # type: ignore[union-attr]
+
+def _load(name: str, path: Path):
+    """Import a sibling core module by file path (no package needed)."""
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod  # required before exec: dataclasses resolve __module__
+    spec.loader.exec_module(mod)  # type: ignore[union-attr]
+    return mod
+
+
+_HERE = Path(__file__).resolve().parent
+_p = _load("permissions", _HERE / "permissions.py")
+_l = _load("ledger", _HERE / "ledger.py")
+_hb = _load("hook_bridge", _HERE / "hook_bridge.py")
 
 LEDGER = Path(os.environ.get(
     "AGENT_LEDGER",
@@ -32,62 +40,9 @@ TOOL_NAMES = ("read_file", "write_file", "glob", "ripgrep", "run_command")
 _SKIP_DIRS = {"node_modules", ".git", "dist", "__pycache__"}
 
 
-_LAST_SEQ: dict[str, int] = {}
-
-
-def _read_last_seq() -> int:
-    """Seq of the last ledger line; 0 when the ledger is empty."""
-    if not LEDGER.exists():
-        return 0
-    last: dict | None = None
-    with LEDGER.open("r", encoding="utf-8") as handle:
-        for line in handle:
-            if line.strip():
-                try:
-                    last = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-    if isinstance(last, dict):
-        try:
-            return int(last.get("seq", 0))
-        except (TypeError, ValueError):
-            return 0
-    return 0
-
-
-@contextmanager
-def _ledger_lock():
-    """Hold an exclusive lock on the ledger file for the append."""
-    LEDGER.parent.mkdir(parents=True, exist_ok=True)
-    handle = LEDGER.open("a", encoding="utf-8")
-    try:
-        flock(handle.fileno(), LOCK_EX)
-        yield
-    finally:
-        flock(handle.fileno(), LOCK_UN)
-        handle.close()
-
-
-def append_event(event: dict) -> None:
-    """Append ``event`` to the JSONL ledger, filling seq/ts/id.
-
-    The last seq is cached per ledger path so an append does not re-read the
-    whole ledger. A file lock makes the read-modify-write atomic across
-    processes, so concurrent writers cannot duplicate or skip a seq.
-    """
-    key = str(LEDGER)
-    with _ledger_lock():
-        seq = _LAST_SEQ.get(key)
-        if seq is None:
-            seq = _read_last_seq()
-        event.setdefault("id", uuid.uuid4().hex)
-        event.setdefault("schema_version", 1)
-        event["seq"] = seq + 1
-        event["ts"] = datetime.now(timezone.utc).isoformat()
-        LEDGER.parent.mkdir(parents=True, exist_ok=True)
-        with LEDGER.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(event) + "\n")
-        _LAST_SEQ[key] = event["seq"]
+def append_event(event: dict[str, Any]) -> dict[str, Any]:
+    """Append ``event`` to the ledger at the executor's ledger path."""
+    return _l.append_event(event, LEDGER)
 
 
 def _read_file(path: str, start: int | None, end: int | None) -> str:
@@ -111,8 +66,7 @@ def _ripgrep(pattern: str, search_path: str, workspace_root: str) -> list[dict[s
     """Regex line search under search_path, capped at 200 matches."""
     compiled = re.compile(pattern)
     matches: list[dict[str, Any]] = []
-    base = search_path
-    for dirpath, dirnames, filenames in os.walk(base):
+    for dirpath, dirnames, filenames in os.walk(search_path):
         dirnames[:] = [d for d in dirnames if d not in _SKIP_DIRS]
         for name in filenames:
             full = os.path.join(dirpath, name)
@@ -131,16 +85,42 @@ def _ripgrep(pattern: str, search_path: str, workspace_root: str) -> list[dict[s
 
 def execute(call: "_p.ToolCall", preset: "_p.PermissionPreset", run_id: str,
             workspace_root: str) -> dict[str, Any]:
-    """Execute ``call`` under ``preset``; journal; never raise."""
-    decision = _p.check_permission(call, preset, workspace_root)
+    """Execute ``call`` under ``preset``; journal; never raise.
+
+    Order: hook first (a configured PreToolUse deny blocks the call), then the
+    permission preset, then the tool itself.
+    """
+    tool, args = call.tool, call.args or {}
+
+    hook = _hb.fire("PreToolUse", tool, args, run_id, LEDGER)
+    if hook["decision"] == "deny":
+        reason = (hook["reasons"] or ["denied by hook"])[0]
+        append_event({"schema_version": 1, "run_id": run_id,
+                      "type": "hook_denied",
+                      "payload": {"event": "PreToolUse", "tool": tool,
+                                  "reason": reason}})
+        return {"ok": False, "denied": True, "reason": reason}
+    if hook["decision"] == "ask":
+        reason = (hook["reasons"] or ["requires approval"])[0]
+        append_event({"schema_version": 1, "run_id": run_id,
+                      "type": "hook_ask",
+                      "payload": {"event": "PreToolUse", "tool": tool,
+                                  "reason": reason}})
+        return {"ok": False, "ask": True, "reason": reason}
+    if hook.get("updatedInput") is not None:
+        args = hook["updatedInput"]
+
+    # A hook may rewrite the arguments (updatedInput) — the permission check
+    # and the tool must both see the rewritten call.
+    effective = _p.ToolCall(tool=tool, args=args)
+    decision = _p.check_permission(effective, preset, workspace_root)
     if decision == _p.PermissionDecision.DENY:
         return {"ok": False, "denied": True,
-                "reason": f"{call.tool} denied by preset {preset.value}"}
+                "reason": f"{tool} denied by preset {preset.value}"}
     if decision == _p.PermissionDecision.ASK:
         return {"ok": False, "ask": True,
-                "reason": f"{call.tool} requires approval under {preset.value}"}
+                "reason": f"{tool} requires approval under {preset.value}"}
 
-    tool, args = call.tool, call.args or {}
     result: dict[str, Any] = {"ok": True}
     try:
         if tool == "read_file":
