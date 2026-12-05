@@ -142,3 +142,28 @@ verification: TypeScript initialize smoke exit 0, Python 40/40 feature tests,
 Python and TypeScript verifiers with 0 failures, route parity OK, and
 `git diff --check` exit 0. Phase 1 may now be committed; Phase 2 still requires
 separate approval.
+
+## Phase 2 ledger repair — invalid `mcp_call` records
+
+Phase 2 MCP CLI smoke calls wrote four `mcp_call` records directly to
+`.agent/ledger/events.jsonl` without `seq`, `id`, or `ts`. The Python rebuild
+gate correctly stopped with `seq gap (5 -> 0)`. The user explicitly approved
+removing those four corrupt lines.
+
+Repair rules:
+
+1. Never append raw MCP events. Python uses `.agent/tools/mcp_ledger.py`, which
+   delegates to `.agent/core/ledger.py::append_event`; TypeScript uses
+   `src/ledger.ts`.
+2. Both writers must fill `seq`, `id`, `schema_version`, and `ts` before the
+   event reaches JSONL.
+3. `AGENT_LEDGER` redirects test writes to a temporary ledger so the tracked
+   ledger remains unchanged during verification.
+4. After any MCP call smoke test, run `python3 .agent/tools/rebuild.py
+   --from-events`; a seq gap is a failed gate, not a repairable warning.
+5. The repair is recorded as ledger event seq 6, `mcp-fix-20261204-01`, with
+   the user approval and original failure signature.
+
+Phase 2 remains uncommitted until the ledger rebuild, all Python gates, all
+compiled TypeScript suites, both verifiers, router parity, JSONL validation,
+and `git diff --check` pass together. Phase 3 still requires separate approval.
