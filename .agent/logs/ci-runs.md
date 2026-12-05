@@ -11,3 +11,5 @@ Append-only. One row per CI/remote run; result is success/failure, never "ok".
 | 47548337697 | 2026-12-05 | main | f5aaad6 | failure — same seq gap (5 -> 0) |
 | 47552327699 | 2026-12-05 | main | 43c2e87 | failure — stale tests/golden/rebuild/state.json (pre-repair state; ledger itself fixed) |
 | 47553026131 | 2026-12-05 | main | 2fa0349 | success — wrap-up + refreshed rebuild golden |
+| 47553487193 | 2026-12-05 | main | a70475d | success — ci-runs bookkeeping |
+| 47567496037 | 2026-12-05 | main | 9a0877f | success — hardening pass v0.3.2 (15/15 TS suites, 6/6 py gate suites) |
