@@ -314,8 +314,9 @@ JSON-RPC 2.0 over stdin and stdout, stateless, with no handshake required.
 It exposes four tools — `route_decision`, `loop_detect`, `memory_query`, and
 `ledger_read` — whose output matches the Python runtime byte for byte. The
 TypeScript runtime mirrors the same methods, schemas, tool order, and errors.
-The client speaks to any MCP server over stdio or streamable HTTP and records
-the calls it makes.
+The client initializes before discovery or calls, speaks to any MCP server over
+stdio or streamable HTTP, preserves the configured server name in route
+metadata, and records calls without their arguments.
 
 ### Wiki and documentation generation
 
@@ -353,6 +354,9 @@ python3 .agent/bootstrap.py                  # validate the seed, build the wiki
 python3 .agent/tools/router.py "query"       # route one query
 python3 .agent/tools/router.py --verify-fixtures
 python3 .agent/tools/wa.py mcp serve --transport stdio
+python3 .agent/tools/wa.py mcp discover --server local
+python3 .agent/tools/wa.py mcp call --server local --tool route_decision \
+  --args '{"task_description":"skill: rebuild-file"}'
 python3 .agent/tools/verify.py --fixtures    # the full acceptance script
 python3 .agent/tools/rebuild.py --from-events
 python3 .agent/tools/build_wiki.py --check
@@ -370,6 +374,9 @@ npm run verify
 npm run router:parity
 node dist/src/cli.js <subcommand>
 node dist/src/cli.js mcp serve --transport stdio
+node dist/src/cli.js mcp discover --server local
+node dist/src/cli.js mcp call --server local --tool route_decision \
+  --args '{"task_description":"skill: rebuild-file"}'
 ```
 
 ## Verification

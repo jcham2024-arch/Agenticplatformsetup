@@ -6,6 +6,13 @@ EPs/fields/profiles; PATCH otherwise).
 
 ## [Unreleased]
 
+### Added (2026-12-02, APS-FEATURES-001 Phase 2)
+- Initialize-aware stdlib MCP clients for Python and TypeScript.
+- `wa mcp discover` and `wa mcp call`; calls record server, tool, and result
+  without arguments.
+- Deterministic MCP route candidates that preserve the configured server name.
+- TypeScript and Python route parity while preserving the local routing golden.
+
 ### Added (2026-12-02, APS-FEATURES-001 Phase 1)
 - Four-tool stdlib MCP server: `route_decision`, `loop_detect`, `memory_query`,
   and `ledger_read`.

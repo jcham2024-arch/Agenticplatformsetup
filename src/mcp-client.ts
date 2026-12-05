@@ -1,0 +1,172 @@
+/**
+ * mcp-client.ts — initialize-aware MCP stdio client and route matching.
+ * TypeScript twin of .agent/tools/mcp_client.py + router.route_with_mcp.
+ * Sidecar: mcp-client.md.
+ */
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { route } from "./router.js";
+import type { RouteDecision } from "./shared/types.js";
+
+export const MCP_PROTOCOL_VERSION = "2026-07-28";
+const ROOT = fileURLToPath(new URL("../../", import.meta.url));
+
+export interface McpTool {
+  name: string;
+  description: string;
+  inputSchema?: Record<string, unknown>;
+  _server?: string;
+}
+
+export class McpClient {
+  private readonly proc: ChildProcessWithoutNullStreams;
+  private nextId = 0;
+  private initialized = false;
+  private buffer = "";
+  private pending = new Map<number, (value: unknown) => void>();
+  private failure: Error | null = null;
+
+  constructor(command: string[]) {
+    this.proc = spawn(command[0], command.slice(1), {
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    this.proc.stdout.setEncoding("utf8");
+    this.proc.stdout.on("data", (chunk: string) => this.consume(chunk));
+    this.proc.on("error", (error) => this.fail(error));
+    this.proc.on("exit", (code) => {
+      if (!this.initialized) this.fail(new Error(`MCP server exited with ${code}`));
+    });
+  }
+
+  private consume(chunk: string): void {
+    this.buffer += chunk;
+    const lines = this.buffer.split("\n");
+    this.buffer = lines.pop() ?? "";
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      const message = JSON.parse(line) as {
+        id?: number; result?: unknown; error?: unknown;
+      };
+      const resolve = this.pending.get(message.id ?? -1);
+      if (!resolve) continue;
+      this.pending.delete(message.id ?? -1);
+      if (message.error) {
+        resolve(new Error(`MCP error: ${JSON.stringify(message.error)}`));
+      } else {
+        resolve(message.result ?? {});
+      }
+    }
+  }
+
+  private fail(error: Error): void {
+    this.failure = error;
+    for (const resolve of this.pending.values()) resolve(error);
+    this.pending.clear();
+  }
+
+  private async request(method: string, params?: unknown): Promise<any> {
+    if (this.failure) throw this.failure;
+    this.nextId += 1;
+    const id = this.nextId;
+    const response = new Promise<unknown>((resolve) => {
+      this.pending.set(id, resolve);
+    });
+    this.proc.stdin.write(JSON.stringify({
+      jsonrpc: "2.0", id, method, ...(params === undefined ? {} : { params }),
+    }) + "\n");
+    const result = await response;
+    if (result instanceof Error) throw result;
+    return result as Record<string, unknown>;
+  }
+
+  async initialize(): Promise<void> {
+    const result = await this.request("initialize", {
+      protocolVersion: MCP_PROTOCOL_VERSION,
+      capabilities: {},
+      clientInfo: { name: "workspacealpha", version: "0.3.0" },
+    });
+    if (result.protocolVersion !== MCP_PROTOCOL_VERSION) {
+      throw new Error("unsupported MCP protocol version");
+    }
+    this.initialized = true;
+  }
+
+  private async ensureInitialized(): Promise<void> {
+    if (!this.initialized) await this.initialize();
+  }
+
+  async listTools(): Promise<McpTool[]> {
+    await this.ensureInitialized();
+    const result = await this.request("tools/list");
+    return (result.tools ?? []) as McpTool[];
+  }
+
+  async callTool(name: string, args: Record<string, unknown>): Promise<string> {
+    await this.ensureInitialized();
+    const result = await this.request("tools/call", { name, arguments: args });
+    const content = (result.content ?? []) as Array<{ text?: string }>;
+    return content[0]?.text ?? "";
+  }
+
+  async close(): Promise<void> {
+    if (this.proc.exitCode === null) {
+      this.proc.kill();
+    }
+  }
+}
+
+export interface McpServerConfig {
+  name: string;
+  transport: "stdio" | "http";
+  command?: string;
+  args?: string[];
+  url?: string;
+}
+
+export function loadMcpConfig(path?: string): McpServerConfig[] {
+  const configPath = path ?? join(ROOT, ".agent", "config", "mcp.json");
+  if (!existsSync(configPath)) return [];
+  const data = JSON.parse(readFileSync(configPath, "utf8")) as {
+    servers?: McpServerConfig[];
+  };
+  return data.servers ?? [];
+}
+
+export function clientFor(server: McpServerConfig): McpClient {
+  if (server.transport !== "stdio" || !server.command) {
+    throw new Error(`unsupported MCP transport: ${server.transport}`);
+  }
+  return new McpClient([server.command, ...(server.args ?? [])]);
+}
+
+const STOPWORDS = new Set(["a", "an", "and", "for", "get", "in", "of", "the", "to"]);
+
+export function routeWithMcp(
+  query: string,
+  tools: McpTool[],
+  entries: readonly string[] = [],
+): RouteDecision {
+  const decision = route(query, entries);
+  const queryTokens = new Set(query.toLocaleLowerCase().split(/\s+/).filter(
+    (token) => token && !STOPWORDS.has(token)));
+  let best: { score: number; name: string; server: string } | undefined;
+  for (const tool of tools) {
+    const tokens = new Set((tool.description ?? "").toLocaleLowerCase().split(/\s+/)
+      .filter((token) => token && !STOPWORDS.has(token)));
+    const overlap = [...queryTokens].filter((token) => tokens.has(token)).length;
+    const score = overlap / Math.max(tokens.size, 1);
+    if (overlap < 2 || score < 0.5) continue;
+    if (!best || score > best.score) {
+      best = { score, name: tool.name, server: tool._server ?? "local" };
+    }
+  }
+  if (best) {
+    decision.meta = {
+      ...decision.meta,
+      mcp_tool: { server: best.server, tool: best.name },
+    };
+  }
+  return decision;
+}

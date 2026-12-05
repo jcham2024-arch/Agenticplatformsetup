@@ -66,13 +66,13 @@ PTC, hooks, replay, Web UI (see §B3)**.
 
 | Area | Files |
 |---|---|
-| MCP (P1/P2) | `tools/mcp_server.py` (JSON-RPC 2026-07-28 stdio, 4 tools), `tools/mcp_client.py` (stdio+HTTP client), `tools/memory.py`, `tools/wa.py` (`mcp serve`), `src/mcp-server.ts` (TypeScript twin), `config/mcp.json` |
+| MCP (P1/P2) | `tools/mcp_server.py` (JSON-RPC 2026-07-28 stdio, 4 tools), `tools/mcp_client.py` + `tools/mcp_http.py` (initialize-aware stdio+HTTP clients), `tools/mcp_routing.py`, `tools/memory.py`, `tools/wa.py` (`mcp serve|discover|call`), `src/mcp-server.ts` + `src/mcp-client.ts` + `src/mcp-cli.ts` (TypeScript twins), `config/mcp.json` |
 | Sandbox (P3) | `core/permissions.py` (presets + `resolve_inside` containment — the enforced boundary), `core/executor.py` (EP-8 ref impl; tool dispatch), `core/ledger.py` (append-only JSONL journal, locked), `config/run.json` (preset) |
 | PTC (P4) | `tools/agentic_tools.py` (`call()` API, AST import gate, 30s timeout, per-run context in `state/runs/`), `prompts/prefixes/ptc.md`; router `execution_mode()` (Py+TS); loop_detector `detect_script()` |
 | Hooks (P5) | `core/hooks.py` (real Claude Code decision schema), `core/hook_bridge.py` (fires the registry from the executor; journals failures), `config/hooks.json` (ships empty — optional layer over the preset), `hooks/deny_shell.py` example |
 | Replay (P6) | `tools/replay.py` (`--step/--json/--expand`) |
 | Web UI (P7) | `tools/web.py` (127.0.0.1:3080, http.server only) |
-| Tests | `tools/feature_gates_test.py`, `tools/ptc_hooks_gates_test.py`, `tools/ui_gates_test.py`, `tools/security_gates_test.py` (gate 16), `tests/ts/mcp-server.test.ts` (MCP TS parity) |
+| Tests | `tools/feature_gates_test.py`, `tools/ptc_hooks_gates_test.py`, `tools/ui_gates_test.py`, `tools/security_gates_test.py`, `tools/mcp_client_gates_test.py` (gate 16), `tests/ts/mcp-server.test.ts` + `tests/ts/mcp-client.test.ts` (MCP TS parity) |
 
 ## C. Factory templates (`specs/08-factory.md`)
 
@@ -86,7 +86,7 @@ own CONTEXT.md.
 
 | Path | State |
 |---|---|
-| `.agent/logs/diff-log.jsonl` | 34 entries (sc-0001…0004, fx-0001…0004, m3-0001…0004, p6-0001…0003, nx-0001…0002, sec-0001…0010, arc-0001…0003) — append-only; every mutation journals here |
+| `.agent/logs/diff-log.jsonl` | 76 entries through `aps-0040` (sc/fx/m3/p6/nx/sec/arc/rp/aps series) — append-only; every mutation journals here |
 | `.agent/logs/journal.md` | header only — work/error/lesson/decision entries |
 | `.agent/logs/ci-runs.md` | header + legend |
 | `.agent/logs/INCIDENTS.md` | header + legend |

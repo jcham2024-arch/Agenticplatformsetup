@@ -24,6 +24,11 @@ _spec = importlib.util.spec_from_file_location(
 _cj = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_cj)  # type: ignore[union-attr]
 
+_mcp_spec = importlib.util.spec_from_file_location(
+    "mcp_routing", pathlib.Path(__file__).resolve().parent / "mcp_routing.py")
+_mcp_routing = importlib.util.module_from_spec(_mcp_spec)
+_mcp_spec.loader.exec_module(_mcp_routing)
+
 CONFIDENCE_FLOOR = 0.6
 
 # Tier-2 classifier keywords (weighted; deterministic scoring, NOT an LLM).
@@ -121,6 +126,16 @@ def _fuzzy_match(query: str, entries: list[str]) -> str | None:
         if hits > best_hits:
             best, best_hits = entry, hits
     return best
+
+
+def route_with_mcp(query: str, tools: list[dict[str, Any]],
+                   entries: list[str] | None = None) -> RouteDecision:
+    """Local route plus a typed MCP tool candidate when safely matched."""
+    decision = route(query, entries)
+    match = _mcp_routing.match_tool(query, tools)
+    if match:
+        decision.meta["mcp_tool"] = match
+    return decision
 
 
 def route(query: str, entries: list[str] | None = None) -> RouteDecision:

@@ -17,8 +17,10 @@ entry; `bootstrap.py` remains the default (PLAN-2 §8).
 - P6.4–P6.5: ALL eight original subcommands LIVE (router, loop-detector, rebuild,
   hydrator, sidecars, build-wiki, bootstrap, verify) — no stubs remain;
   `verify --no-fixtures` skips gates 11–14 and prints them DEFERRED.
-- APS-FEATURES-001 adds `mcp serve --transport stdio`; unsupported transports
-  exit 2 without a fallback. The MCP command stays alive until stdin closes.
+- APS-FEATURES-001 adds `mcp serve --transport stdio`, `mcp discover --server
+  <name>`, and `mcp call --server <name> --tool <name> --args <json>`;
+  unsupported transports exit 2 without a fallback. The MCP server command stays
+  alive until stdin closes; client commands exit after discovery or the call.
 
 ## Invariants enforced
 
@@ -35,4 +37,5 @@ entry; `bootstrap.py` remains the default (PLAN-2 §8).
 ## Related
 
 - `src/router.ts` — the live implementation behind the router case.
+- `src/mcp-cli.ts` — MCP serve/discover/call dispatch and ledger recording.
 - ADR-0005 — module map + CLI surface decision.

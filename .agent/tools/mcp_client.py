@@ -1,16 +1,15 @@
-"""MCP client (NEXT-001 Phase 2) — stdlib-only, stdio + streamable HTTP.
+"""MCP client (APS-FEATURES-001 Phase 2) — stdlib only.
 
-Discovers tools from any MCP server and records calls. Config:
-.agent/config/mcp.json {"schema_version":1,"servers":[...]}.
+Supports stdio and streamable HTTP. Stdio sessions send `initialize`
+before tools/list or tools/call. Config: .agent/config/mcp.json.
 """
-
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import subprocess
 import sys
-import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -19,153 +18,157 @@ DEFAULT_CONFIG = HERE.parent / "config" / "mcp.json"
 PROTOCOL_VERSION = "2026-07-28"
 
 
-class McpStdioClient:
-    """Client over a server subprocess (newline-delimited JSON-RPC)."""
+class McpClient:
+    """Initialize-aware MCP stdio client."""
 
-    def __init__(self, command: str, args: list[str]) -> None:
+    def __init__(self, command: list[str]) -> None:
         self._proc = subprocess.Popen(
-            [command, *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            text=True)
+            command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, text=True)
         self._next_id = 0
+        self._initialized = False
 
-    def _send(self, obj: dict) -> None:
-        assert self._proc.stdin is not None
-        self._proc.stdin.write(json.dumps(obj) + "\n")
-        self._proc.stdin.flush()
+    def __enter__(self) -> "McpClient":
+        return self
 
-    def _recv(self) -> dict | None:
-        assert self._proc.stdout is not None
-        line = self._proc.stdout.readline()
-        return json.loads(line) if line.strip() else None
+    def __exit__(self, *_exc: object) -> None:
+        self.close()
 
-    def _request(self, method: str, params: dict) -> dict:
+    def _request(self, method: str, params: dict | None = None) -> dict:
+        if self._proc.stdin is None or self._proc.stdout is None:
+            raise RuntimeError("MCP client is not connected")
         self._next_id += 1
         msg_id = self._next_id
-        self._send({"jsonrpc": "2.0", "id": msg_id, "method": method, "params": params})
-        for _ in range(30):  # skip notifications until our response
-            resp = self._recv()
-            if resp is None:
-                break
-            if resp.get("id") == msg_id:
-                if "error" in resp:
-                    raise RuntimeError(f"{method}: {resp['error']}")
-                return resp.get("result", {})
-        raise TimeoutError(f"no response for {method}")
+        request = {"jsonrpc": "2.0", "id": msg_id, "method": method}
+        if params is not None:
+            request["params"] = params
+        self._proc.stdin.write(json.dumps(request) + "\n")
+        self._proc.stdin.flush()
+        line = self._proc.stdout.readline()
+        if not line:
+            raise RuntimeError(f"MCP server closed before {method}")
+        response = json.loads(line)
+        if response.get("id") != msg_id:
+            raise RuntimeError(f"MCP response id mismatch for {method}")
+        if "error" in response:
+            raise RuntimeError(f"{method}: {response['error']}")
+        return response.get("result", {})
 
     def initialize(self) -> dict:
-        return self._request("initialize", {
+        result = self._request("initialize", {
             "protocolVersion": PROTOCOL_VERSION,
-            "capabilities": {}, "clientInfo": {"name": "agenticplatformsetup"},
+            "capabilities": {},
+            "clientInfo": {"name": "workspacealpha", "version": "0.3.0"},
         })
+        if result.get("protocolVersion") != PROTOCOL_VERSION:
+            raise RuntimeError("unsupported MCP protocol version")
+        self._initialized = True
+        return result
+
+    def _ensure_initialized(self) -> None:
+        if not self._initialized:
+            self.initialize()
 
     def list_tools(self) -> list[dict]:
-        return self._request("tools/list", {}).get("tools", [])
+        self._ensure_initialized()
+        return list(self._request("tools/list").get("tools", []))
 
     def call_tool(self, name: str, arguments: dict) -> str:
+        self._ensure_initialized()
         result = self._request("tools/call", {"name": name, "arguments": arguments})
-        return "\n".join(c.get("text", "") for c in result.get("content", []))
+        content = result.get("content") or []
+        return str(content[0].get("text", "")) if content else ""
 
     def close(self) -> None:
-        if self._proc:
+        if self._proc.poll() is None:
             self._proc.terminate()
-            for stream in (self._proc.stdin, self._proc.stdout):
-                if stream is not None:
-                    stream.close()
-            self._proc.wait(timeout=5)
-            self._proc = None
+            try:
+                self._proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                self._proc.kill()
+                self._proc.wait(timeout=5)
+        for stream in (self._proc.stdin, self._proc.stdout, self._proc.stderr):
+            if stream is not None and not stream.closed:
+                stream.close()
 
 
-class McpHttpClient:
-    """Client over streamable HTTP (single JSON-RPC POST per request)."""
+class McpStdioClient(McpClient):
+    """Backward-compatible command-plus-args constructor."""
 
-    def __init__(self, url: str) -> None:
-        self._url = url
-
-    def _post(self, payload: dict) -> dict:
-        req = urllib.request.Request(
-            self._url, data=json.dumps(payload).encode(),
-            headers={"Content-Type": "application/json",
-                     "Accept": "application/json, text/event-stream"})
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            body = resp.read().decode("utf-8")
-        if body.lstrip().startswith("event:") or "\ndata:" in body or body.startswith("data:"):
-            for line in body.splitlines():
-                if line.startswith("data:"):
-                    return json.loads(line[5:].strip())
-            raise RuntimeError("SSE body without data line")
-        return json.loads(body)
-
-    def _request(self, method: str, params: dict) -> dict:
-        self._id = getattr(self, "_id", 0) + 1
-        resp = self._post({"jsonrpc": "2.0", "id": self._id,
-                           "method": method, "params": params})
-        if "error" in resp:
-            raise RuntimeError(f"{method}: {resp['error']}")
-        return resp.get("result", {})
-
-    def list_tools(self) -> list[dict]:
-        return self._request("tools/list", {}).get("tools", [])
-
-    def call_tool(self, name: str, arguments: dict) -> str:
-        result = self._request("tools/call", {"name": name, "arguments": arguments})
-        return "\n".join(c.get("text", "") for c in result.get("content", []))
-
-    def close(self) -> None:  # HTTP: nothing to terminate
-        pass
+    def __init__(self, command: str, args: list[str]) -> None:
+        super().__init__([command, *args])
 
 
-def load_clients(config_path: Path | str | None = None) -> dict[str, Any]:
-    """Instantiate clients from config; returns {name: client}."""
-    path = Path(config_path) if config_path else DEFAULT_CONFIG
-    clients: dict[str, Any] = {}
-    try:
-        cfg = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return clients
-    for server in cfg.get("servers", []):
-        name = server.get("name", "")
-        if server.get("transport") == "stdio":
-            clients[name] = McpStdioClient(server["command"], server.get("args", []))
-        elif server.get("transport") == "http":
-            clients[name] = McpHttpClient(server["url"])
-    return clients
+def load_config(config: Path | str | None = None) -> dict[str, Any]:
+    path = Path(config) if config else DEFAULT_CONFIG
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("schema_version", 0) < 1:
+        raise ValueError(f"{path}: schema_version missing or too old")
+    return data
+
+
+def client_for(server: dict[str, Any], config: Path | str | None = None) -> Any:
+    transport = server.get("transport")
+    if transport == "stdio":
+        return McpClient([server["command"], *server.get("args", [])])
+    if transport == "http":
+        spec = importlib.util.spec_from_file_location(
+            "mcp_http", HERE / "mcp_http.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.McpHttpClient(server["url"])
+    raise ValueError(f"unsupported MCP transport: {transport}")
 
 
 def discover(server: str, config: Path | str | None = None) -> list[dict]:
-    """List tools from a configured server; closes the client after."""
-    client = load_clients(config)[server]
+    servers = load_config(config).get("servers", [])
+    selected = next((entry for entry in servers if entry.get("name") == server), None)
+    if selected is None:
+        raise KeyError(f"unknown MCP server: {server}")
+    session = client_for(selected, config)
     try:
-        return client.list_tools()
+        tools = session.list_tools()
+        for tool in tools:
+            tool["_server"] = server
+        return tools
     finally:
-        client.close()
+        session.close()
 
 
-def call(server: str, tool: str, args: dict, config: Path | str | None = None) -> str:
-    """Call one tool on a configured server; closes the client after."""
-    client = load_clients(config)[server]
+def call(server: str, tool: str, args: dict,
+         config: Path | str | None = None) -> str:
+    servers = load_config(config).get("servers", [])
+    selected = next((entry for entry in servers if entry.get("name") == server), None)
+    if selected is None:
+        raise KeyError(f"unknown MCP server: {server}")
+    session = client_for(selected, config)
     try:
-        return client.call_tool(tool, args)
+        return session.call_tool(tool, args)
     finally:
-        client.close()
+        session.close()
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="stdlib MCP client")
-    ap.add_argument("action", choices=("list", "call"))
-    ap.add_argument("--server", required=True)
-    ap.add_argument("--tool")
-    ap.add_argument("--args", default="{}")
-    ap.add_argument("--config")
-    args = ap.parse_args()
-    if args.action == "list":
-        for tool in discover(args.server, args.config):
-            print(tool["name"])
+    parser = argparse.ArgumentParser(description="stdlib MCP client")
+    parser.add_argument("action", choices=("list", "call"))
+    parser.add_argument("--server", required=True)
+    parser.add_argument("--tool")
+    parser.add_argument("--args", default="{}")
+    parser.add_argument("--config")
+    args = parser.parse_args()
+    try:
+        if args.action == "list":
+            for tool in discover(args.server, args.config):
+                print(tool["name"])
+            return 0
+        if not args.tool:
+            print("error: --tool required for call", file=sys.stderr)
+            return 1
+        print(call(args.server, args.tool, json.loads(args.args), args.config))
         return 0
-    if not args.tool:
-        print("error: --tool required for call", file=sys.stderr)
+    except (KeyError, OSError, RuntimeError, ValueError, json.JSONDecodeError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
         return 1
-    print(call(args.server, args.tool, json.loads(args.args), args.config))
-    return 0
 
 
 if __name__ == "__main__":

@@ -4,18 +4,21 @@ nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit
 .layer{margin-top:1.5rem;font-weight:700}code{background:#f4f4f4;padding:.1rem .3rem}
 </style><p><a href=index.html>← wiki</a> / Plan</p><h1>HANDOFF</h1>
 <h2>State</h2>
-<li>Workspace: AGENT (`/storage/emulated/0/AGENT`), file-tools-only session (no shell).</li>
-<li>Cloud home: github.com/jcham2024-arch/Agenticplatformsetup — `main` @ **af229530**</li>
-<p>  (2026-11-30: P6 TypeScript runtime COMPLETE — gates 11–15 green, all 8 CLI</p>
-<p>  subcommands live, npm test 54/54; see .agent/logs/sessions/2026-11-30-p6-completion.md</p>
-<p>  and CONTEXT.md §B2). Prior state: P1–P5 + v2 ingestion + P3-mem + P2′/P4′/P5′/P6-alt.</p>
-<li>Execution record: `.agent/logs/sessions/2026-11-30-p6-completion.md` + git history.</li>
+<li>Workspace: AGENT (`/storage/emulated/0/AGENT`), shell + git available.</li>
+<li>Cloud home: github.com/jcham2024-arch/Agenticplatformsetup — `main` @ **66bb82c**</li>
+<p>  (docs close-out for the security hardening pass). CI run `46721147185`: 9/9</p>
+<p>  jobs green. Prior state: `07b056a` (security hardening, CI `46720125506`</p>
+<p>  9/9 green), `26eed32` (NEXT-001 features, v0.3.0), `c601788`.</p>
+<li>Current work in the tree (not yet committed): the hook-layer fix from the</li>
+<p>  architecture audit, and the README rewrite with per-module deep dives under</p>
+<p>  `docs/modules/`.</p>
+<li>Execution record: `.agent/logs/sessions/2026-12-01-security-hardening.md` +</li>
+<p>  git history.</p>
 <li>2026-11-27 events: external repo review caught sha-rotated blob/path assignments</li>
 <p>  in `7223c9df` (root + ~20 framework files held neighboring content) → repaired in</p>
 <p>  `07ffd5b9` (verified by raw-content fetches); workspace rewind deleted local</p>
 <p>  `.agent/` + root contract files → CONTEXT/HANDOFF restored from file-history,</p>
-<p>  remote is canonical; WA-APS-001 + WA-COMMERCIAL-001 ingested (PLAN-2.md, specs</p>
-<p>  13–15, BUILD-STEPS §v2, scaffolding).</p>
+<p>  remote is canonical.</p>
 <h2>Committed Changes (built this session)</h2>
 <p>| # | Change | Files |</p>
 <p>|---|---|---|</p>
@@ -27,6 +30,10 @@ nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit
 <p>| 6 | P3-mem (v2) | `memory/` 3 tiers + 6 lessons + episodic chain, `ledger/events.jsonl` (backfilled), spec-gap + loop workflows (BUILD-STEPS §v2 steps 5–7) |</p>
 <p>| 7 | P6 TS runtime (2026-11-30) | `src/` 11 modules + sidecars, `tests/ts/` 11 suites (54 tests), fixtures (routing/loops/rebuild/export/hydrator), `examples/` 3, gates 11–15 green, all 8 CLI subcommands live — commits 83e25058…af229530 |</p>
 <p>| 8 | NEXT-001 features (2026-11-30) | MCP stdlib server+client, permission presets + executor (EP-8), PTC (`agentic_tools`), hooks, replay, Web UI, gate 16 (20 tests) — version 0.3.0, CI `feature-gates` job; see CONTEXT §B3 |</p>
+<p>| 9 | Security hardening (2026-12-01, `07b056a`) | workspace containment (hydrator, wiki builder, web UI, read tools), ledger lock + seq cache, per-run PTC context, sidecar line count, verify gate 15 crash, MCP client process handling, stale example golden, `engines.node` &gt;=20.13, `tests/ts/paths.test.ts` |</p>
+<p>| 10 | Docs close-out (2026-12-01, `66bb82c`) | HANDOFF, ci-runs.md, INCIDENTS.md, session summary, CONTEXT/CHANGELOG refresh |</p>
+<p>| 11 | Hook layer fix (in tree, uncommitted) | `.agent/core/{hooks,hook_bridge,ledger,executor}.py` — the shipped `PreToolUse` hook never fired and nothing called the registry; now argv-split, cwd-correct, non-zero exit = failure, wired into the executor, hooks ship empty so the tool surface works |</p>
+<p>| 12 | README rewrite (in tree, uncommitted) | `README.md` rewritten as a self-contained guide (no references to other projects) + `docs/modules/` deep dives, one per subsystem |</p>
 <h2>PUSHED — CI GREEN (2026-12-01)</h2>
 <p>`26eed32` was already on origin (`c601788` was the remote head), so the older</p>
 <p>&quot;PENDING PUSH&quot; note was stale. Its CI run was **red**, not green: the</p>
@@ -45,28 +52,76 @@ nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit
 <h2>What Remains</h2>
 <p>| Task | Status | Notes |</p>
 <p>|---|---|---|</p>
-<p>| P7 Apex instantiation | out of scope | paid side; recorded in docs/compatibility.md |</p>
-<p>| registry/models.json tiers | open | placeholders `unassigned` until operator picks models |</p>
+<p>| registry/models.json tiers | open | placeholders `unassigned` until the operator picks models |</p>
 <p>| skills library | open | starts empty — settled (PLAN-2 §7, rationale in README/CONTRIBUTING) |</p>
 <p>| 4 instruction MDs not attached | open | ROUTER-EXECUTOR-REVISION, DEFAULT-STATE-PUNCHLIST, APEX-VERIFICATION-HARDENING, PROJECT-FAMILY-ARCHITECTURE — superseded in part by the built router; review before attaching |</p>
 <p>| Python-twin cross-check of loop fixtures | optional | gate 12 green on both runtimes&#x27; constants parity + fixtures; a direct python3 loop_detector.py pass over the same sessions would be belt-and-braces |</p>
+<p>| `docs/modules/` deep dives | in tree, uncommitted | `README.md` links four files; only the index exists so far — the other three must land in the same commit or the links break |</p>
+<p>| Extension-event naming | open | `apex.*` / `gemui.*` namespaces remain in `src/shared/types.ts`, `src/export.ts` and the export fixtures. The README now describes them generically. Renaming the namespaces is a wire-format change (MAJOR by this repo&#x27;s own rules) and needs the user&#x27;s decision |</p>
 <h2>Unresolved Issues</h2>
 <p>1. JSON files (agents.json, models.json, routing.json, FRAMEWORK.json, template</p>
-<p>   registry) are validated by structural read only — no parser offline; machine</p>
-<p>   validation is P6 (`schema_version` gate). Evidence: ledger flags per file.</p>
-<p>2. diff-log fingerprints use bytes/lines, not sha256 (no shell). Corrections live in</p>
-<p>   sc-0004; schema treats `uncomputed:offline` as an error until P6 — accepted,</p>
+<p>   registry) are validated by structural read only — the `schema_version` gate</p>
+<p>   checks presence, not the shape of every field.</p>
+<p>2. diff-log fingerprints use bytes/lines, not sha256. Corrections live in</p>
+<p>   sc-0004; the schema treats `uncomputed:offline` as an error — accepted and</p>
 <p>   ledgered.</p>
-<p>3. `plans` stale refs fixed pre-build (duplicate step 17, path renames) — pushed</p>
-<p>   fix not yet re-synced to GitHub (repo has pre-fix BUILD-STEPS/PLAN).</p>
+<p>3. `docs/compatibility.md` still describes a three-way version matrix that</p>
+<p>   names external products. It was left as-is because `PLAN-2.md` §5 and</p>
+<p>   `specs/14` require that file to exist in that shape; the README no longer</p>
+<p>   depends on it.</p>
+<p>4. `specs/12-apex-merge.md` keeps its historical name and its references to</p>
+<p>   external projects. It is a design record, not current-state documentation;</p>
+<p>   renaming it would touch the docs manifest and the wiki golden.</p>
 <h2>Notes for Next Agent</h2>
-<li>P6 hazard: the workspace root already contains a `.git/` directory — inspect it</li>
+<li>The workspace root already contains a `.git/` directory — inspect it</li>
 <p>  (`git status`, remote, history) before any `git init`; do not blindly re-init.</p>
-<li>Device clone behind main — `git pull` before the next Termux session.</li>
+<li>`git pull` before starting if the device clone may be behind main.</li>
+<li>`node --test` runner mode is broken in the AndroidHarness shell (it injects</li>
+<p>  `--heap-prof-interval` into execArgv). Run each compiled test file directly:</p>
+<p>  `node dist/tests/ts/&lt;name&gt;.test.js`. CI uses `node --test` and passes.</p>
 <li>Do: read `AGENTS.md` → `core/constitution.md` → your profile before acting.</li>
 <li>Do: follow `.agent/contracts/edit-protocol.md` — diffs/appends only; journal everything</li>
 <p>  (`logs/diff-log.jsonl` schema in `specs/03`).</p>
 <li>Don&#x27;t: edit `core/` in a child; overrides go in marked `&gt; @override` sections.</li>
 <li>Don&#x27;t: run P6 steps without the node/tsc gate (constitution rule 4 — no silent</li>
 <p>  fallback).</p>
-<li>The ledger&#x27;s Ruling: lines are binding context — read them before deviating.</li>
+<li>Don&#x27;t: trust a green claim without the CI run id — run 46568656722 was red</li>
+<p>  while HANDOFF claimed it was green.</p>
+<h2>Phase 1 agent-loop incident — TypeScript MCP CLI keepalive</h2>
+<p>During APS-FEATURES-001 Phase 1, the agent repeatedly edited the same</p>
+<p>`src/cli.ts` MCP keepalive block without making a verified behavioral change.</p>
+<p>The issue was that stdin lifecycle ownership was split between `src/cli.ts`</p>
+<p>and `src/mcp-server.ts`: the CLI tried several equivalent combinations of</p>
+<p>`process.exit`, `process.stdin.resume()`, and a `close` handler while the</p>
+<p>server module already registered stdin `data`/`end`/`close` handlers. Because</p>
+<p>each edit changed syntax rather than the root-cause hypothesis, the next</p>
+<p>verification exposed another variation and triggered another edit.</p>
+<p>This matched the framework&#x27;s repetition signal: same file, same action,</p>
+<p>similar result, with no change to the underlying hypothesis. The agent stopped</p>
+<p>after the user identified the loop. The intended final ownership is:</p>
+<li>`src/mcp-server.ts` owns stdin framing, `data`/`end`/`close` handlers, and</li>
+<p>  `process.stdin.resume()`.</p>
+<li>`src/cli.ts` validates `mcp serve` arguments and avoids immediate</li>
+<p>  `process.exit(0)` for the successful server path.</p>
+<p>To avoid repeating this failure:</p>
+<p>1. Before editing a lifecycle boundary, identify the single owner of the</p>
+<p>   resource. Do not register duplicate stdin or shutdown handlers.</p>
+<p>2. After the second equivalent-looking edit, stop changing code. Re-read the</p>
+<p>   full function and state the root-cause hypothesis before another edit.</p>
+<p>3. Change the hypothesis between attempts. Equivalent rewrites are another</p>
+<p>   loop, not a diagnosis.</p>
+<p>4. Use one targeted verification command immediately after each edit. If the</p>
+<p>   same symptom remains, inspect ownership and event ordering rather than</p>
+<p>   toggling code.</p>
+<p>5. Apply the loop workflow in `.agent/behaviors/workflows/handling-a-loop.md`:</p>
+<p>   warning after the first repeated action, halt after the second, record the</p>
+<p>   signal, and change approach before continuing.</p>
+<p>6. Keep the failed variants out of the diff. The incident and intended shape</p>
+<p>   belong here; only the verified final implementation belongs in source.</p>
+<p>Phase 1 was not committed after this incident. The intended `undefined` return</p>
+<p>for a successful `mcp serve` path in `src/cli.ts` received one clean recovery</p>
+<p>verification: TypeScript initialize smoke exit 0, Python 40/40 feature tests,</p>
+<p>8/8 MCP TypeScript tests, all 13 compiled TypeScript suites passed individually,</p>
+<p>Python and TypeScript verifiers with 0 failures, route parity OK, and</p>
+<p>`git diff --check` exit 0. Phase 1 may now be committed; Phase 2 still requires</p>
+<p>separate approval.</p>
