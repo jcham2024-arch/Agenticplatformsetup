@@ -4,6 +4,45 @@ All notable changes to `Agenticplatformsetup`. Format: Keep a Changelog; semver
 per PLAN-2 §5 (MAJOR breaks session/ledger/RouteDecision/EP schemas; MINOR adds
 EPs/fields/profiles; PATCH otherwise).
 
+## [Unreleased]
+
+## [0.3.2] - 2026-12-05
+
+### Fixed (2026-12-05, hardening pass — ponytail audit)
+- Ledger write safety, both runtimes: the TS writer had no cross-process lock
+  (a concurrent append duplicated a seq, which rebuild treats as corruption);
+  it now uses the same `<path>.lock` sentinel algorithm as the Python flock
+  fallback. A wedged lock fails the append loudly instead of racing.
+- `write_file` under workspace-write could overwrite the append-only stores
+  (ledger, logs, state, runs, registry, config) and `.git`; those
+  machine-managed paths are now denied by the preset.
+- The PTC "offline" gate was bypassable with `__import__`, `eval`, `exec`,
+  `compile`, or `importlib`; those call/import shapes are now rejected, the
+  boundary is documented as best-effort (not a sandbox), and the timeout is
+  the only resource guard (RLIMIT_AS aborted children on Android, so no
+  memory cap ships).
+- `memory_query` is capped (50 entries, 10 000 chars per entry, explicit
+  `[truncated]` marker) in both runtimes; the MCP server maps unexpected tool
+  faults to JSON-RPC -32603 instead of dying, and the TS server splits its
+  tool adapters into `mcp-tools.ts` (protocol file stays under the cap).
+- `rebuild --file` applies every `-/+` pair of a diff-log entry (multi-hunk
+  edits reconstructed wrong content) and stops as CORRUPTION on a malformed
+  diff-log line instead of a traceback.
+- TS loop-detector tolerates a turn record without `text` (parity with the
+  Python default); the TS MCP client skips a malformed server line instead of
+  dying; the executor's `read_file` caps at ~2 MB and `glob` skips vendored
+  dirs; the web UI escapes `seq`; MCP clientInfo versions read `.agent/VERSION`
+  instead of a hardcoded 0.3.0.
+- `verify.py`'s paid-leakage scan now also covers `src/` and `tests/` with the
+  CI's call-site regex (checker twins excluded), so local verify is as wide as
+  CI.
+
+### Changed (2026-12-05, hardening pass)
+- `.agent/tools/_import.py` is the one file-path module loader; nine tools
+  dropped their copy-pasted loader blocks (core/ keeps its own for layering).
+- New: `.agent/tools/hardening_gates_test.py` (10 tests), `src/mcp-tools.ts`
+  + sidecar, `tests/ts/ledger.test.ts` (3 tests).
+
 ## [0.3.1] - 2026-12-05
 
 ### Fixed (2026-12-05, wrap-up)

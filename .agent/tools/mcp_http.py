@@ -3,8 +3,14 @@ from __future__ import annotations
 
 import json
 import urllib.request
+from pathlib import Path
 
 PROTOCOL_VERSION = "2026-07-28"
+
+
+def _version() -> str:
+    vf = Path(__file__).resolve().parents[1] / "VERSION"
+    return vf.read_text(encoding="utf-8").strip() if vf.is_file() else "unknown"
 
 
 class McpHttpClient:
@@ -33,7 +39,7 @@ class McpHttpClient:
         result = self._request("initialize", {
             "protocolVersion": PROTOCOL_VERSION,
             "capabilities": {},
-            "clientInfo": {"name": "workspacealpha", "version": "0.3.0"},
+            "clientInfo": {"name": "workspacealpha", "version": _version()},
         })
         if result.get("protocolVersion") != PROTOCOL_VERSION:
             raise RuntimeError("unsupported MCP protocol version")

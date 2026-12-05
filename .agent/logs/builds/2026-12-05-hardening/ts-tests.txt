@@ -1,0 +1,202 @@
+✔ bootstrap validates the real seed and prints the readiness line (90.49375ms)
+✔ bootstrap header carries the VERSION (92.85698ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 210.758542
+✔ canonicalJson sorts keys recursively (2.374635ms)
+✔ canonicalJson uses compact separators (no whitespace) (0.318542ms)
+✔ canonicalLine adds exactly one trailing newline (0.208958ms)
+✔ RouteDecision payload round-trips through canonical JSON (0.941354ms)
+✔ arrays preserve order, objects get sorted (0.263802ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 21.794271
+✔ gate 15: 3 examples, all matching expected.json (10.232448ms)
+✔ every example dir carries README + expected.json (1.806302ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 34.053333
+✔ downgrade strips apex.* events and keeps open-core events byte-identical (4.952552ms)
+✔ downgrade strips gemui.* too (0.499791ms)
+✔ upgrade is lossless: re-adds exactly what downgrade removed (0.794375ms)
+✔ schema_version is additive-only: downgrade never lowers it (2.192969ms)
+✔ gate 14: 2 fixture frames round-trip (3.756041ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 31.425573
+✔ refuses a decision-less request (invariant 3) (5.330938ms)
+✔ unknown constraint key fails loudly (1.160312ms)
+✔ assembles named files in order, skips missing (10.587968ms)
+✔ envelope head matches the prompts/envelope contract (1.893802ms)
+✔ over-ceiling bundle truncates at file boundaries with a notice (1.276146ms)
+✔ deterministic: same inputs, same bundle text, always (3.37599ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 46.19375
+✔ ledger: sequential appends are gapless and canonical (12.396198ms)
+✔ ledger: appends skip a malformed trailing line without reusing its slot (1.4825ms)
+✔ ledger: lockfile is released after the append (0.964688ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 38.26901
+✔ intent gap: a turn record without text must not crash (parity with Python default) (10.052708ms)
+✔ stagnation: 3 identical (sha,status) turns -> warning (0.987708ms)
+✔ stagnation: 2 identical turns are clear (1.573698ms)
+✔ failure_persistence: same signature 2x at tail -> warning (0.479948ms)
+✔ repetition: same tool+args 3x in 6-turn window -> warning (0.639479ms)
+✔ repetition: args differ -> no signal (legitimate iteration) (0.627136ms)
+✔ intent_gap: strong phrase + same action pair -> halt (Python parity) (0.588386ms)
+✔ intent_gap: pair followed by a different action -> warning (0.578646ms)
+✔ intent_gap: two consecutive -> halt (0.63349ms)
+✔ intent_gap: weak fillers do not count (0.931355ms)
+✔ worst: halt > warning > clear (0.617708ms)
+✔ empty turns -> no signals (0.326355ms)
+✔ gate 12: 10 fixtures, 8 loop / 2 clear, precision >= 0.8 (8.985ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 56.483854
+✔ parseMessage: malformed and non-object lines are skipped, not fatal (6.556771ms)
+✔ initialize-aware client lists tools (83.13125ms)
+✔ initialize-aware client calls tools (111.903645ms)
+✔ routeWithMcp adds typed tool metadata (2.914271ms)
+✔ routeWithMcp keeps local route without a safe match (1.044167ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 230.156771
+✔ memory_query is capped at 50 entries even for a huge tier (16.520625ms)
+✔ initialize returns protocol, capabilities, and server info (5.024115ms)
+✔ tools/list returns four tools in contract order (0.769895ms)
+✔ route_decision returns the typed router payload as a JSON object (1.596927ms)
+✔ memory_query rejects an unknown tier (0.840834ms)
+✔ unknown method returns method-not-found (0.526928ms)
+✔ unknown tool returns invalid params (0.571771ms)
+✔ ledger_read rejects a boolean limit (0.523958ms)
+✔ router remains the source of the route payload (0.727188ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 64.343698
+✔ a path inside the workspace resolves (8.116093ms)
+✔ a parent-relative path that escapes is rejected (8.988594ms)
+✔ an absolute path outside the workspace is rejected (1.120781ms)
+✔ a sibling directory sharing the workspace prefix is rejected (1.934323ms)
+✔ a symlink pointing outside the workspace is rejected (2.128021ms)
+✔ hydrator skips a target that escapes the workspace (5.610469ms)
+✔ wiki build refuses a manifest page outside the wiki root (2.975312ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 63.269479
+✔ fold: empty events -> empty state (7.122188ms)
+✔ fold: counts events per run and per type (1.086667ms)
+✔ fold: seq gap -> corruption error (never skip) (1.423021ms)
+✔ fold: deterministic — same events, same state, always (0.860312ms)
+✔ gate 13: 5 fixtures byte-identical, 5 consecutive runs (21.633802ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 67.056458
+✔ rule tier: skill queries -> DIRECT at confidence 1.0 (11.641354ms)
+✔ rule tier: .md paths -> STAIR (0.609688ms)
+✔ rule tier: relational words -> GRAPH (0.835156ms)
+✔ classifier tier: two domain signals reach the floor (0.92927ms)
+✔ fuzzy tier: no signals -> ambiguous (0.879167ms)
+✔ fuzzy tier: best-overlap entry becomes the target (0.502032ms)
+✔ classifier tier: below-floor query stays fuzzy (0.535885ms)
+✔ pyFloat renders integral floats Python-style (0.627656ms)
+✔ distributionJson matches golden byte-for-byte (3.320104ms)
+✔ distributionJson zero-total does not emit NaN (1.350625ms)
+✔ distributionJson key order is sorted (canonical) (8.380625ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 68.708489
+✔ ts file over 40 lines without sidecar is a violation (52.153073ms)
+✔ a file of exactly 40 lines needs no sidecar (2.137916ms)
+✔ ts file with an adjacent .md sidecar passes (2.733125ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 91.828593
+✔ verify on the real repo: 0 failures, exit 0 (648.723437ms)
+✔ verify reports every gate it ran (434.963437ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1114.284218
+✔ gate 10: two consecutive builds byte-identical (52.047084ms)
+✔ llms.txt: twin-parity header + bullet per manifest doc (16.892188ms)
+✔ search.json: twin-parity keys (title/page/sha/layer) and sha256[:8] (16.695313ms)
+✔ broken manifest src = build failure (1.373646ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 99.967604

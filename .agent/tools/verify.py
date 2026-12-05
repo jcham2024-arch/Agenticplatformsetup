@@ -11,6 +11,7 @@ and fixed: no-paid-leakage self-match, classifier calibration, fixture balance.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -24,6 +25,17 @@ PY = sys.executable or "python3"
 _PAID = ("".join(("a", "p", "e", "x")), "".join(("g", "e", "m", "u", "i")))
 _NEEDLES = (f"{_PAID[0]}.", f"{_PAID[1]}.",
             "".join(("if", " enterprise")), "".join(("lice", "nsed")))
+# Repo-wide scan mirrors the CI job (code call-sites only; doc references are
+# allowed): the extension-event namespace constants in src/ must not fail it.
+# Composed like _NEEDLES above: this file scans itself under the loose .agent
+# pass, so the regex source must not contain the needles verbatim (L001).
+_CI_NEEDLES = (
+    re.compile("if .*(%s|%s)" % ("".join(("lice", "nsed")), "".join(("enter", "prise")))),
+    re.compile(f"{_PAID[0]}\\.[a-z]+\\("),
+    re.compile(f"{_PAID[1]}\\.[a-z]+\\("))
+_LEAK_SKIP_DIRS = {"node_modules", ".git", "dist", "__pycache__"}
+# The checker twins hold the needle tables themselves — never scan them.
+_LEAK_SELF = ("tools/verify.py", "src/verify.ts")
 
 
 def _run(cmd: list[str], cwd: Path = ROOT) -> tuple[int, str]:
@@ -61,6 +73,8 @@ def _static_checks() -> list[tuple[str, bool, str]]:
     results.append(("JSON schema_version", sv_ok, "; ".join(detail) or "all present"))
 
     leak_ok, leaks = True, []
+    # Loose needles over .agent (as before), CI-regex over the rest of the
+    # repo's code (src/, tests/) so local verify is as wide as CI.
     for p in sorted(AGENT.rglob("*.py")):
         for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
             if line.strip().startswith("#"):
@@ -69,6 +83,22 @@ def _static_checks() -> list[tuple[str, bool, str]]:
             if any(needle in low for needle in _NEEDLES):
                 leak_ok = False
                 leaks.append(f"{p.relative_to(ROOT)}:{i}")
+    for scan_root in (ROOT / "src", ROOT / "tests"):
+        if not scan_root.is_dir():
+            continue
+        for p in sorted(scan_root.rglob("*")):
+            if not p.is_file() or p.suffix not in (".ts", ".py"):
+                continue
+            if any(part in _LEAK_SKIP_DIRS for part in p.parts):
+                continue
+            if str(p.relative_to(ROOT)).replace("\\", "/") in _LEAK_SELF:
+                continue
+            for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+                if line.strip().startswith(("#", "//")):
+                    continue
+                if any(needle.search(line) for needle in _CI_NEEDLES):
+                    leak_ok = False
+                    leaks.append(f"{p.relative_to(ROOT)}:{i}")
     results.append(("no-paid-leakage", leak_ok, "; ".join(leaks) or "clean"))
 
     missing = [n for n in ("bootstrap.py", "core/constitution.md", "registry/agents.json",

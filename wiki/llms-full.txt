@@ -500,6 +500,33 @@ Phase 2 remains uncommitted until the ledger rebuild, all Python gates, all
 compiled TypeScript suites, both verifiers, router parity, JSONL validation,
 and `git diff --check` pass together. Phase 3 still requires separate approval.
 
+## Hardening pass (2026-12-05)
+
+Ponytail audit found 15 issues; all addressed (CHANGELOG `[Unreleased]` has the
+full list). Highlights, in risk order:
+
+1. Ledger write lock, both runtimes: the TS writer had no cross-process lock;
+   a `<path>.lock` sentinel (O_EXCL, 5 s stale timeout, loud failure) now
+   guards the read-last-seq + append pair on both sides — same algorithm,
+   documented in `src/ledger.md`.
+2. Protected paths: workspace-write `write_file` now DENIES the machine-managed
+   stores (`.agent/ledger|logs|state|runs|registry|config`, `.git`).
+3. PTC gate: `__import__`/`eval`/`exec`/`compile` calls and `importlib`
+   imports are rejected; docstrings state best-effort (not a sandbox).
+   RLIMIT_AS was tried and removed — it aborted children on Android; the
+   timeout is the only resource guard (marked `shortcut:` in the source).
+4. Bounded MCP responses (50 entries / 10 000 chars, both runtimes), server
+   -32603 fault mapping, TS tool-adapter split (`src/mcp-tools.ts`).
+5. `rebuild --file` multi-hunk replay + corruption stop on a malformed
+   diff-log line. TS loop-detector and MCP client hardened; executor read
+   caps; web UI escaping; verify.py's paid-leakage scan widened to `src/` +
+   `tests/` with CI's call-site regex (checker twins excluded — L001).
+6. `tools/_import.py`: one file-path module loader replaced nine copies.
+
+New suites: `.agent/tools/hardening_gates_test.py` (10 tests),
+`tests/ts/ledger.test.ts` (3 tests). Evidence in
+`.agent/logs/builds/2026-12-05-hardening/`.
+
 ## Wrap-up pass (2026-12-05)
 
 Scope: approved wrap-up plan (ledger repair, verification sweep, docs

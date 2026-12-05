@@ -11,16 +11,14 @@ executes when shell/CI exists (verification.md).
 from __future__ import annotations
 
 import argparse
-import importlib.util
+import _import
 import json
 import re
 import sys
 from pathlib import Path
 
-_spec = importlib.util.spec_from_file_location(
+_cj = _import.load_module(
     "canonical_json", Path(__file__).resolve().parent / "canonical_json.py")
-_cj = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_cj)  # type: ignore[union-attr]
 
 AGENT = Path(__file__).resolve().parents[1]
 LEDGER = AGENT / "ledger" / "events.jsonl"
@@ -59,10 +57,13 @@ def _rebuild_file(path: str, upto_seq: int | None = None) -> str | None:
     """Replay diff-log entries for one path (snapshot-less path: from op=add)."""
     content: str | None = None
     last_seq = 0
-    for line in DIFF_LOG.read_text(encoding="utf-8").splitlines():
+    for line_no, line in enumerate(DIFF_LOG.read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip():
             continue
-        entry = json.loads(line)
+        try:
+            entry = json.loads(line)
+        except json.JSONDecodeError as exc:
+            _corrupt(f"diff-log:{line_no}: {exc}")
         if entry.get("path") != path:
             continue
         seq = entry.get("seq", 0)
@@ -77,9 +78,12 @@ def _rebuild_file(path: str, upto_seq: int | None = None) -> str | None:
         elif op == "modify":
             if content is None:
                 _corrupt(f"diff-log: modify before add for {path} (seq {seq})")
-            m = re.search(r"^-(.*)$\n^\+(.*)$", diff or "", re.M)
-            if m and m.group(1) in (content or ""):
-                content = (content or "").replace(m.group(1), m.group(2), 1)
+            # Apply every -/+ pair in order: an entry may carry several hunks
+            # (one edit touching two separate lines). First-match-only replay
+            # reconstructed wrong content for exactly those entries.
+            for m in re.finditer(r"^-(.*)$\n^\+(.*)$", diff or "", re.M):
+                if m.group(1) in (content or ""):
+                    content = (content or "").replace(m.group(1), m.group(2), 1)
         elif op == "append" and diff:
             content = (content or "") + diff
         elif op == "delete":

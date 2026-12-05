@@ -6,7 +6,7 @@ before tools/list or tools/call. Config: .agent/config/mcp.json.
 from __future__ import annotations
 
 import argparse
-import importlib.util
+import _import
 import json
 import subprocess
 import sys
@@ -112,11 +112,8 @@ def client_for(server: dict[str, Any], config: Path | str | None = None) -> Any:
     if transport == "stdio":
         return McpClient([server["command"], *server.get("args", [])])
     if transport == "http":
-        spec = importlib.util.spec_from_file_location(
-            "mcp_http", HERE / "mcp_http.py")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return module.McpHttpClient(server["url"])
+        http = _import.load_module("mcp_http", HERE / "mcp_http.py")
+        return http.McpHttpClient(server["url"])
     raise ValueError(f"unsupported MCP transport: {transport}")
 
 

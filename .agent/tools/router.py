@@ -14,20 +14,15 @@ from __future__ import annotations
 
 import functools
 from dataclasses import dataclass, field
-import importlib.util
+import _import
 import json
 import pathlib
 from typing import Any
 
-_spec = importlib.util.spec_from_file_location(
+_cj = _import.load_module(
     "canonical_json", pathlib.Path(__file__).resolve().parent / "canonical_json.py")
-_cj = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_cj)  # type: ignore[union-attr]
-
-_mcp_spec = importlib.util.spec_from_file_location(
+_mcp_routing = _import.load_module(
     "mcp_routing", pathlib.Path(__file__).resolve().parent / "mcp_routing.py")
-_mcp_routing = importlib.util.module_from_spec(_mcp_spec)
-_mcp_spec.loader.exec_module(_mcp_routing)
 
 CONFIDENCE_FLOOR = 0.6
 

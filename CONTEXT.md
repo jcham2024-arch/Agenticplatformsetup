@@ -22,7 +22,7 @@ PTC, hooks, replay, Web UI (see §B3)**.
 | Hooks | Complete |
 | Replay | Complete |
 | Web UI | Complete |
-| Release | v0.3.0 |
+| Release | v0.3.2 (hardening pass; CHANGELOG [Unreleased] → tagged) |
 
 ## A. Always loaded (session start, in order)
 
@@ -38,7 +38,7 @@ PTC, hooks, replay, Web UI (see §B3)**.
 | Area | Files |
 |---|---|
 | core/ | `agent.md` (74 ln), `constitution.md` (65), `protocol.md` (49) |
-| registry/ | `agents.json` (49; schema_version 1), `models.json` (28; tiers unassigned) |
+| registry/ | `agents.json` (49; schema_version 1), `models.json` (30; tiers deferred (P7), offline-first) |
 | profiles/ | `conceptualizer.md` (35), `taskmaster.md` (37), `TEMPLATE.md` (32), `README.md` (17, ownership table) |
 | contracts/ | `edit-protocol.md` (35), `observation.md` (24), `recovery.md` (18), `verification.md` (13), `context-budget.md` (16), `README.md` (12, load-on-demand index) |
 | behaviors/stages/ | `01-navigate.md` (26), `02-plan.md` (23), `03-execute.md` (26), `04-verify.md` (25) |
@@ -56,9 +56,9 @@ PTC, hooks, replay, Web UI (see §B3)**.
 | Area | Files |
 |---|---|
 | src/ shared | `shared/types.ts` (contract mirrors: RouteDecision, LedgerEvent, AgentDescriptor, Observation, Loop*), `shared/canonical.ts` (ADR-0004 serializer), `shared/paths.ts` (workspace containment resolver), `shared/float.ts` (pyFloat parity) |
-| src/ tools | `router.ts` (cascade + runFixtures), `loop-detector.ts` (4 signals, gate 12), `rebuild.ts` (foldEvents, gate 13), `hydrator.ts` (invariant 3, ceiling, containment), `wiki.ts` (gate 10 determinism, containment), `sidecars.ts` (invariant 8), `bootstrap.ts` (seed validation), `verify.ts` (gates 10–15), `export.ts` (gate 14 round-trip), `examples.ts` (gate 15), `cli.ts` (8 subcommands, all live) |
+| src/ tools | `router.ts` (cascade + runFixtures), `loop-detector.ts` (4 signals, gate 12), `rebuild.ts` (foldEvents, gate 13), `hydrator.ts` (invariant 3, ceiling, containment), `wiki.ts` (gate 10 determinism, containment), `sidecars.ts` (invariant 8), `bootstrap.ts` (seed validation), `verify.ts` (gates 10–15), `export.ts` (gate 14 round-trip), `examples.ts` (gate 15), `ledger.ts` (append-only writer, lockfile-guarded), `cli.ts` (subcommands, all live) |
 | src/ sidecars | one `.md` per module above (invariant 8) |
-| tests/ts | 12 suites, 62 tests: canonical, router, loop-detector, rebuild, hydrator, export, examples, wiki, sidecars, bootstrap, verify, paths |
+| tests/ts | 15 suites, 82 tests: canonical, router, loop-detector, rebuild, hydrator, export, examples, wiki, sidecars, bootstrap, verify, paths, mcp-server, mcp-client, ledger |
 | tests/fixtures | `routing/` (50 queries + golden), `loops/` (10 sessions), `rebuild/` (5 streams), `export/` (2 frames), `hydrator/` (3 files) |
 | examples/ | `01-router-query`, `02-stage-loop`, `03-rebuild` (README + input + expected.json each) |
 
@@ -66,13 +66,14 @@ PTC, hooks, replay, Web UI (see §B3)**.
 
 | Area | Files |
 |---|---|
-| MCP (P1/P2) | `tools/mcp_server.py` (JSON-RPC 2026-07-28 stdio, 4 tools), `tools/mcp_client.py` + `tools/mcp_http.py` (initialize-aware stdio+HTTP clients), `tools/mcp_routing.py`, `tools/memory.py`, `tools/wa.py` (`mcp serve|discover|call`), `src/mcp-server.ts` + `src/mcp-client.ts` + `src/mcp-cli.ts` (TypeScript twins), `config/mcp.json` |
-| Sandbox (P3) | `core/permissions.py` (presets + `resolve_inside` containment — the enforced boundary), `core/executor.py` (EP-8 ref impl; tool dispatch), `core/ledger.py` (append-only JSONL journal, locked), `config/run.json` (preset) |
-| PTC (P4) | `tools/agentic_tools.py` (`call()` API, AST import gate, 30s timeout, per-run context in `state/runs/`), `prompts/prefixes/ptc.md`; router `execution_mode()` (Py+TS); loop_detector `detect_script()` |
+| MCP (P1/P2) | `tools/mcp_server.py` (JSON-RPC 2026-07-28 stdio, 4 tools, fault-tolerant), `tools/mcp_client.py` + `tools/mcp_http.py` (initialize-aware stdio+HTTP clients), `tools/mcp_routing.py`, `tools/memory.py` (bounded queries), `tools/wa.py` (`mcp serve|discover|call`), `src/mcp-server.ts` (protocol) + `src/mcp-tools.ts` (tool adapters + caps) + `src/mcp-client.ts` + `src/mcp-cli.ts` (TypeScript twins), `config/mcp.json` |
+| Sandbox (P3) | `core/permissions.py` (presets + `resolve_inside` containment + protected machine-managed paths — the enforced boundary), `core/executor.py` (EP-8 ref impl; tool dispatch, read caps), `core/ledger.py` (append-only JSONL journal, locked), `config/run.json` (preset) |
+| PTC (P4) | `tools/agentic_tools.py` (`call()` API, AST import + dynamic-call gate (best-effort), 30s timeout, per-run context in `state/runs/`), `prompts/prefixes/ptc.md`; router `execution_mode()` (Py+TS); loop_detector `detect_script()` |
 | Hooks (P5) | `core/hooks.py` (real Claude Code decision schema), `core/hook_bridge.py` (fires the registry from the executor; journals failures), `config/hooks.json` (ships empty — optional layer over the preset), `hooks/deny_shell.py` example |
 | Replay (P6) | `tools/replay.py` (`--step/--json/--expand`) |
-| Web UI (P7) | `tools/web.py` (127.0.0.1:3080, http.server only) |
-| Tests | `tools/feature_gates_test.py`, `tools/ptc_hooks_gates_test.py`, `tools/ui_gates_test.py`, `tools/security_gates_test.py`, `tools/mcp_client_gates_test.py` (gate 16), `tests/ts/mcp-server.test.ts` + `tests/ts/mcp-client.test.ts` (MCP TS parity) |
+| Web UI (P7) | `tools/web.py` (127.0.0.1:3080, http.server only, escaped output) |
+| Shared (hardening) | `tools/_import.py` (the one file-path module loader; plain-importable from any tools/ module) |
+| Tests | `tools/feature_gates_test.py`, `tools/ptc_hooks_gates_test.py`, `tools/ui_gates_test.py`, `tools/security_gates_test.py`, `tools/mcp_client_gates_test.py`, `tools/hardening_gates_test.py` (gate 16), `tests/ts/mcp-server.test.ts` + `tests/ts/mcp-client.test.ts` + `tests/ts/ledger.test.ts` (MCP/ledger TS parity) |
 
 ## C. Factory templates (`specs/08-factory.md`)
 

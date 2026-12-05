@@ -13,11 +13,32 @@ import type { RouteDecision } from "./shared/types.js";
 export const MCP_PROTOCOL_VERSION = "2026-07-28";
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
+function version(): string {
+  const path = join(ROOT, ".agent", "VERSION");
+  return existsSync(path) ? readFileSync(path, "utf8").trim() : "unknown";
+}
+
 export interface McpTool {
   name: string;
   description: string;
   inputSchema?: Record<string, unknown>;
   _server?: string;
+}
+
+interface McpMessage {
+  id?: number;
+  result?: unknown;
+  error?: unknown;
+}
+
+/** Parse one JSON-RPC line; null when the line is not a JSON object. */
+export function parseMessage(line: string): McpMessage | null {
+  try {
+    const parsed = JSON.parse(line) as McpMessage | null;
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null; // one malformed server line must not end the session
+  }
 }
 
 export class McpClient {
@@ -46,9 +67,8 @@ export class McpClient {
     this.buffer = lines.pop() ?? "";
     for (const line of lines) {
       if (!line.trim()) continue;
-      const message = JSON.parse(line) as {
-        id?: number; result?: unknown; error?: unknown;
-      };
+      const message = parseMessage(line);
+      if (!message) continue;
       const resolve = this.pending.get(message.id ?? -1);
       if (!resolve) continue;
       this.pending.delete(message.id ?? -1);
@@ -85,7 +105,7 @@ export class McpClient {
     const result = await this.request("initialize", {
       protocolVersion: MCP_PROTOCOL_VERSION,
       capabilities: {},
-      clientInfo: { name: "workspacealpha", version: "0.3.0" },
+      clientInfo: { name: "workspacealpha", version: version() },
     });
     if (result.protocolVersion !== MCP_PROTOCOL_VERSION) {
       throw new Error("unsupported MCP protocol version");

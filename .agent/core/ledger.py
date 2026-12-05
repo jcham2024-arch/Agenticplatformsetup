@@ -14,6 +14,8 @@ skip a seq.
 from __future__ import annotations
 
 import json
+import os
+import time
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -22,6 +24,32 @@ from pathlib import Path
 from typing import Any, Iterator
 
 _LAST_SEQ: dict[str, int] = {}
+LOCK_TIMEOUT_S = 5.0
+
+
+def _acquire_lockfile(path: Path, timeout_s: float = LOCK_TIMEOUT_S) -> int:
+    """Cross-process lock for filesystems without flock (Android FUSE).
+
+    Returns an open fd to the held ``<path>.lock`` file. A lock older than
+    the timeout is stale (crashed writer) and removed; a live lock past the
+    deadline fails the append loudly — never write without the lock.
+    """
+    lock = path.parent / (path.name + ".lock")
+    deadline = time.monotonic() + timeout_s
+    while True:
+        try:
+            return os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            try:
+                stale = time.time() - lock.stat().st_mtime > timeout_s
+            except OSError:
+                stale = False
+            if stale:
+                lock.unlink(missing_ok=True)  # crashed writer; retry
+                continue
+            if time.monotonic() > deadline:
+                raise RuntimeError(f"ledger lock busy: {lock}") from None
+            time.sleep(0.05)
 
 
 def read_last_seq(path: Path) -> int:
@@ -46,16 +74,24 @@ def read_last_seq(path: Path) -> int:
 
 @contextmanager
 def journal_lock(path: Path) -> Iterator[None]:
-    """Hold an exclusive lock on the journal file for the append."""
+    """Hold an exclusive lock on the journal file for the append.
+
+    flock where the filesystem supports it; otherwise (Android FUSE, errno 38)
+    a ``<path>.lock`` sentinel file — same mutual exclusion, no silent race.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     handle = path.open("a", encoding="utf-8")
+    lockfile_fd: int | None = None
     try:
         try:
             flock(handle.fileno(), LOCK_EX)
         except OSError:
-            pass  # filesystem without flock (e.g. Android FUSE): single-writer fallback
+            lockfile_fd = _acquire_lockfile(path)
         yield
     finally:
+        if lockfile_fd is not None:
+            os.close(lockfile_fd)
+            path.parent.joinpath(path.name + ".lock").unlink(missing_ok=True)
         try:
             flock(handle.fileno(), LOCK_UN)
         except OSError:

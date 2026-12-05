@@ -6,7 +6,7 @@ the existing Python runtime.
 """
 from __future__ import annotations
 
-import importlib.util
+import _import
 import json
 import sys
 from pathlib import Path
@@ -18,21 +18,13 @@ PROTOCOL_VERSION = "2026-07-28"
 LEDGER = AGENT / "ledger" / "events.jsonl"
 
 
-def _load(name: str):
-    spec = importlib.util.spec_from_file_location(name, HERE / f"{name}.py")
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
-
-
 def _version() -> str:
     vf = AGENT / "VERSION"
     return vf.read_text(encoding="utf-8").strip() if vf.is_file() else "unknown"
 
 
 def tool_route_decision(task_description: str) -> dict[str, Any]:
-    router = _load("router")
+    router = _import.load_module("router", HERE / "router.py")
     return router.route(task_description).to_payload()
 
 
@@ -59,7 +51,7 @@ def tool_loop_detect(session_id: str) -> dict[str, Any] | None:
 
 
 def tool_memory_query(tier: str, query: str = "") -> list[dict[str, Any]]:
-    memory = _load("memory")
+    memory = _import.load_module("memory", HERE / "memory.py")
     return memory.query(tier, query)
 
 
@@ -154,6 +146,8 @@ def handle(msg: dict) -> str | None:
             return _error(msg_id, -32602, f"unknown tool: {params.get('name')}")
         except (TypeError, ValueError) as exc:
             return _error(msg_id, -32602, str(exc))
+        except Exception as exc:  # a tool fault must not end the stdio session
+            return _error(msg_id, -32603, f"internal error: {exc}")
         return _result(msg_id, {"content": [{"type": "text", "text": json.dumps(value)}]})
     return _error(msg_id, -32601, f"method not found: {method}")
 

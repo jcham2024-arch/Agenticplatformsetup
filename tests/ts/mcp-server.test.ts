@@ -10,7 +10,20 @@ import {
   handleMcpMessage,
   listMcpTools,
 } from "../../src/mcp-server.js";
+import { memoryQuery } from "../../src/mcp-tools.js";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { route } from "../../src/router.js";
+
+test("memory_query is capped at 50 entries even for a huge tier", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "mem-cap-"));
+  const tier = path.join(root, "working");
+  mkdirSync(tier, { recursive: true });
+  for (let i = 0; i < 55; i += 1) writeFileSync(path.join(tier, `f${i}.md`), "x");
+  const entries = memoryQuery("working", "", root);
+  assert.equal(entries.length, 50);
+});
 
 test("initialize returns protocol, capabilities, and server info", () => {
   const response = JSON.parse(handleMcpMessage({

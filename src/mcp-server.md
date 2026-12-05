@@ -3,7 +3,9 @@
 ## Purpose
 
 TypeScript twin of `.agent/tools/mcp_server.py`. Implements MCP protocol
-`2026-07-28` over newline-delimited JSON-RPC 2.0 on stdio.
+`2026-07-28` over newline-delimited JSON-RPC 2.0 on stdio. Since the
+2026-12-05 hardening pass this file is pure protocol; tool implementations
+and the bounded-response caps live in `mcp-tools.ts` (sidecar: mcp-tools.md).
 
 ## Contract
 

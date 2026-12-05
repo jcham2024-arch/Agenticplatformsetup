@@ -12,21 +12,15 @@ and byte-identical output x2 — executes when shell/CI exists (verification.md)
 from __future__ import annotations
 
 import html
-import importlib.util
+import _import
 import json
 import pathlib
 import sys
 
-_spec = importlib.util.spec_from_file_location(
+_cj = _import.load_module(
     "canonical_json", pathlib.Path(__file__).resolve().parent / "canonical_json.py")
-_cj = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_cj)  # type: ignore[union-attr]
-
-_pspec = importlib.util.spec_from_file_location(
+_perm = _import.load_module(
     "permissions", pathlib.Path(__file__).resolve().parents[1] / "core" / "permissions.py")
-_perm = importlib.util.module_from_spec(_pspec)
-sys.modules["permissions"] = _perm  # required before exec: @dataclass resolves __module__
-_pspec.loader.exec_module(_perm)  # type: ignore[union-attr]
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / ".agent" / "prompts" / "docs-manifest.json"

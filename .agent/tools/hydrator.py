@@ -11,16 +11,13 @@ enforced; refusal without a typed RouteDecision (invariant 3).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-import importlib.util
+import _import
 import pathlib
 import sys
 from typing import Any
 
-_spec = importlib.util.spec_from_file_location(
+_perm = _import.load_module(
     "permissions", pathlib.Path(__file__).resolve().parents[1] / "core" / "permissions.py")
-_perm = importlib.util.module_from_spec(_spec)
-sys.modules["permissions"] = _perm  # required before exec: @dataclass resolves __module__
-_spec.loader.exec_module(_perm)  # type: ignore[union-attr]
 
 AGENT = pathlib.Path(__file__).resolve().parents[1]
 if str(AGENT) not in sys.path:

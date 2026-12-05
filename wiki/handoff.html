@@ -147,6 +147,29 @@ nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit
 <p>Phase 2 remains uncommitted until the ledger rebuild, all Python gates, all</p>
 <p>compiled TypeScript suites, both verifiers, router parity, JSONL validation,</p>
 <p>and `git diff --check` pass together. Phase 3 still requires separate approval.</p>
+<h2>Hardening pass (2026-12-05)</h2>
+<p>Ponytail audit found 15 issues; all addressed (CHANGELOG `[Unreleased]` has the</p>
+<p>full list). Highlights, in risk order:</p>
+<p>1. Ledger write lock, both runtimes: the TS writer had no cross-process lock;</p>
+<p>   a `&lt;path&gt;.lock` sentinel (O_EXCL, 5 s stale timeout, loud failure) now</p>
+<p>   guards the read-last-seq + append pair on both sides — same algorithm,</p>
+<p>   documented in `src/ledger.md`.</p>
+<p>2. Protected paths: workspace-write `write_file` now DENIES the machine-managed</p>
+<p>   stores (`.agent/ledger|logs|state|runs|registry|config`, `.git`).</p>
+<p>3. PTC gate: `__import__`/`eval`/`exec`/`compile` calls and `importlib`</p>
+<p>   imports are rejected; docstrings state best-effort (not a sandbox).</p>
+<p>   RLIMIT_AS was tried and removed — it aborted children on Android; the</p>
+<p>   timeout is the only resource guard (marked `shortcut:` in the source).</p>
+<p>4. Bounded MCP responses (50 entries / 10 000 chars, both runtimes), server</p>
+<p>   -32603 fault mapping, TS tool-adapter split (`src/mcp-tools.ts`).</p>
+<p>5. `rebuild --file` multi-hunk replay + corruption stop on a malformed</p>
+<p>   diff-log line. TS loop-detector and MCP client hardened; executor read</p>
+<p>   caps; web UI escaping; verify.py&#x27;s paid-leakage scan widened to `src/` +</p>
+<p>   `tests/` with CI&#x27;s call-site regex (checker twins excluded — L001).</p>
+<p>6. `tools/_import.py`: one file-path module loader replaced nine copies.</p>
+<p>New suites: `.agent/tools/hardening_gates_test.py` (10 tests),</p>
+<p>`tests/ts/ledger.test.ts` (3 tests). Evidence in</p>
+<p>`.agent/logs/builds/2026-12-05-hardening/`.</p>
 <h2>Wrap-up pass (2026-12-05)</h2>
 <p>Scope: approved wrap-up plan (ledger repair, verification sweep, docs</p>
 <p>reconciliation, deferred-status polish). Evidence, all fresh this session:</p>

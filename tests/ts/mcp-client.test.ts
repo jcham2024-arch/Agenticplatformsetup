@@ -6,9 +6,16 @@ import path from "node:path";
 
 import {
   McpClient,
+  parseMessage,
   routeWithMcp,
   type McpTool,
 } from "../../src/mcp-client.js";
+
+test("parseMessage: malformed and non-object lines are skipped, not fatal", () => {
+  assert.equal(parseMessage("not json"), null);
+  assert.equal(parseMessage("42"), null);
+  assert.equal(parseMessage('{"id":1,"result":{}}')?.id, 1);
+});
 
 function repoRoot(): string {
   let dir = path.resolve(import.meta.dirname ?? ".");

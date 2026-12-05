@@ -71,7 +71,7 @@ def _event_rows(events: list[dict[str, Any]]) -> str:
         payload = ev.get("payload") or {}
         detail = (f"<details><summary>{html.escape(json.dumps(payload)[:100])}</summary>"
                   f"<pre>{html.escape(json.dumps(payload, indent=2))}</pre></details>")
-        rows.append(f"<div class='ev'><span class=seq>{ev.get('seq', 0)}</span> "
+        rows.append(f"<div class='ev'><span class=seq>{html.escape(str(ev.get('seq', 0)))}</span> "
                     f"<span class=type>{kind}</span> {detail}</div>")
     return "\n".join(rows)
 

@@ -3,12 +3,17 @@
 Scripts written by the model import `call` from here. Every call dispatches
 through the executor (permission preset checked first); only the script's
 return value ever reaches the model (Anthropic code-execution pattern).
+
+The offline boundary for non-full-access presets is layered: the AST gate
+(imports + dynamic-import/eval calls, best-effort) and the stripped child
+env. Neither is a sandbox; the operator's preset and the host OS remain the
+real boundary. The timeout is the only resource guard.
 """
 
 from __future__ import annotations
 
 import ast
-import importlib.util
+import _import
 import json
 import os
 import subprocess
@@ -16,28 +21,31 @@ import sys
 from pathlib import Path
 from typing import Any
 
-_spec = importlib.util.spec_from_file_location(
+_e = _import.load_module(
     "executor", Path(__file__).resolve().parents[1] / "core" / "executor.py")
-_e = importlib.util.module_from_spec(_spec)
-sys.modules["executor"] = _e  # required before exec: dataclasses resolve __module__
-_spec.loader.exec_module(_e)  # type: ignore[union-attr]
 
 Preset = _e._p.PermissionPreset
 ToolCall = _e._p.ToolCall
 
 DEFAULT_TIMEOUT_S = 30
-MAX_MEMORY_MB = 512
+# No memory cap: RLIMIT_AS aborted script children on Android (VA-reserving
+# interpreter), so the timeout is the only resource guard. shortcut: no rlimit
+# on any platform, upgrade when a real consumer needs bounded memory.
 
 _BLOCKED_IMPORT_ROOTS = ("socket", "urllib", "http", "ftplib", "telnetlib",
-                         "smtplib", "asyncio", "subprocess")
+                         "smtplib", "asyncio", "subprocess", "importlib")
+# Direct routes to the same machinery the import gate blocks.
+_BLOCKED_CALL_NAMES = ("__import__", "eval", "exec", "compile")
 MAX_SOURCE_CHARS = 200_000
 
 
 def _validate_script(source: str, preset: Preset) -> str | None:
-    """AST gate: reject oversize scripts and network/subprocess imports.
+    """AST gate: reject oversize scripts, network/subprocess imports, and
+    the dynamic-import/eval escape hatches.
 
-    Presets read-only / workspace-write are offline by definition
-    (ADR: no network by default). full-access scripts may import anything.
+    Best-effort boundary, not a sandbox: a determined script can still reach
+    C-level facilities (getattr chains, ctypes). The operator's preset and
+    the host OS remain the real boundary; full-access scripts skip the gate.
     """
     if len(source) > MAX_SOURCE_CHARS:
         return f"script too large: {len(source)} chars"
@@ -57,6 +65,12 @@ def _validate_script(source: str, preset: Preset) -> str | None:
             root = (node.module or "").split(".")[0]
             if root in _BLOCKED_IMPORT_ROOTS:
                 return f"import blocked under {preset.value}: {node.module}"
+        elif isinstance(node, ast.Call):
+            func = node.func
+            name = func.id if isinstance(func, ast.Name) else (
+                func.attr if isinstance(func, ast.Attribute) else "")
+            if name in _BLOCKED_CALL_NAMES:
+                return f"call blocked under {preset.value}: {name}"
     return None
 
 

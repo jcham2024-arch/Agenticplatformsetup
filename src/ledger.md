@@ -12,3 +12,7 @@ Python `.agent/core/ledger.py` contract: every event gets `id`,
 - Events are serialized with `canonicalLine()`.
 - Arguments are not part of the helper contract; callers choose the payload.
 - The writer does not repair malformed history; rebuild owns corruption checks.
+- Cross-process safety (hardening pass): a `<path>.lock` sentinel acquired
+  O_EXCL guards the read-last-seq + append pair; a lock older than 5 s is
+  stale and removed, a live lock past the deadline fails the append loudly.
+  Same algorithm as the flock fallback in `.agent/core/ledger.py`.

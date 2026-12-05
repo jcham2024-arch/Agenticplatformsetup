@@ -45,10 +45,15 @@ def append_event(event: dict[str, Any]) -> dict[str, Any]:
     return _l.append_event(event, LEDGER)
 
 
+_MAX_READ_CHARS = 2_000_000
+
+
 def _read_file(path: str, start: int | None, end: int | None) -> str:
     """File text as lines[start:end], 1-based inclusive, open endpoints."""
+    # shortcut: files above ~2 MB are truncated at the cap, upgrade when a
+    # real consumer needs full huge-file reads
     with open(path, "r", encoding="utf-8") as handle:
-        lines = handle.readlines()
+        lines = handle.readlines(_MAX_READ_CHARS)
     if start is not None:
         lines = lines[start - 1:]
     if end is not None:
@@ -59,7 +64,11 @@ def _read_file(path: str, start: int | None, end: int | None) -> str:
 def _glob(pattern: str, workspace_root: str) -> list[str]:
     """Sorted matches of ``pattern`` under root, relative to root."""
     root = Path(workspace_root)
-    return sorted(str(p.relative_to(root)) for p in root.glob(pattern))
+    return sorted(
+        str(p.relative_to(root))
+        for p in root.glob(pattern)
+        if not any(part in _SKIP_DIRS for part in p.parts)
+    )
 
 
 def _ripgrep(pattern: str, search_path: str, workspace_root: str) -> list[dict[str, Any]]:

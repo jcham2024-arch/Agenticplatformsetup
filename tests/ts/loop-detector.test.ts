@@ -23,6 +23,14 @@ function turn(partial: Partial<LoopTurn>): LoopTurn {
   return { tree_sha: null, status: null, failure_signature: null, tool: null, tool_args: null, text: "", ...partial };
 }
 
+test("intent gap: a turn record without text must not crash (parity with Python default)", () => {
+  const turns = [
+    { tree_sha: null, status: null, failure_signature: null, tool: "edit", tool_args: "same" },
+    { tree_sha: null, status: null, failure_signature: null, tool: "edit", tool_args: "same" },
+  ] as unknown as LoopTurn[];
+  assert.doesNotThrow(() => detectLoops(turns));
+});
+
 test("stagnation: 3 identical (sha,status) turns -> warning", () => {
   const turns = [
     turn({ tree_sha: "a1", status: "run", tool: "edit", text: "one" }),
