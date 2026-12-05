@@ -1,0 +1,30 @@
+................
+----------------------------------------------------------------------
+Ran 16 tests in 0.346s
+
+OK
+PASS .agent/tools/feature_gates_test.py
+.......
+----------------------------------------------------------------------
+Ran 7 tests in 1.127s
+
+OK
+PASS .agent/tools/mcp_client_gates_test.py
+..........
+----------------------------------------------------------------------
+Ran 10 tests in 1.403s
+
+OK
+PASS .agent/tools/ptc_hooks_gates_test.py
+..........
+----------------------------------------------------------------------
+Ran 10 tests in 0.384s
+
+OK
+PASS .agent/tools/security_gates_test.py
+....
+----------------------------------------------------------------------
+Ran 4 tests in 0.096s
+
+OK
+PASS .agent/tools/ui_gates_test.py

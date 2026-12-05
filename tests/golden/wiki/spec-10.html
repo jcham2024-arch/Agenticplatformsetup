@@ -31,6 +31,15 @@ nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit
 <p>  tokens over manifest entries (offline substitute for semantic search, zero runtime).</p>
 <p>  Ships with one self-check (known query → expected file); an untested branch is</p>
 <p>  unfinished logic.</p>
+<h2>Cascade middle tier (added by WA-APS-001 Addition 1)</h2>
+<p>The 2-tier table above gains a deterministic middle tier — a keyword-weighted</p>
+<p>scoring function in `tools/router.py` (NOT an LLM): tier 1 rules (confidence 1.0)</p>
+<p>→ tier 2 classifier (confidence = weighted score) → tier 3 FUZZY only when</p>
+<p>confidence &lt; 0.6, logging a `router_ambiguous` ledger event with the query and the</p>
+<p>chosen fallback. Every route emits a typed `RouteDecision` (invariant 3).</p>
+<p>Gate: 50 fixtures in `tests/fixtures/routing/` — rules ≥60%, classifier ≥30% of</p>
+<p>the remainder, FUZZY &lt;10%. Executed at P4′/CI (authored-then-run per</p>
+<p>verification.md).</p>
 <h2>Node model (state/, generated)</h2>
 <p>`state/graph.json` + `state/manifest.json` are generated from the CONTEXT.md-indexed</p>
 <p>markdown (stage-01 build step, P6 `src/cli/build-graph.ts`; until then, manual):</p>
@@ -69,15 +78,6 @@ state/manifest.json:
 <p>truncate the tail, keep head + last lines, emit a truncation notice — never silently</p>
 <p>drop. Default ceiling: 25,000 tokens; per-role override allowed in config/routing.json.</p>
 <p>Manual equivalent until P6: stage 01 states the files loaded and their sizes.</p>
-<h2>Cascade middle tier (added by WA-APS-001 Addition 1)</h2>
-<p>The 2-tier table above gains a deterministic middle tier — a keyword-weighted</p>
-<p>scoring function in `tools/router.py` (NOT an LLM): tier 1 rules (confidence 1.0)</p>
-<p>→ tier 2 classifier (confidence = weighted score) → tier 3 FUZZY only when</p>
-<p>confidence &lt; 0.6, logging a `router_ambiguous` ledger event with the query and the</p>
-<p>chosen fallback. Every route emits a typed `RouteDecision` (invariant 3).</p>
-<p>Gate: 50 fixtures in `tests/fixtures/routing/` — rules ≥60%, classifier ≥30% of</p>
-<p>the remainder, FUZZY &lt;10%. Executed at P4′/CI (authored-then-run per</p>
-<p>verification.md).</p>
 <h2>Where it sits (OOP)</h2>
 <p>`config/` owns the rule table and modes (composition root). `behaviors/stages/01`</p>
 <p>asks the router for a context bundle; the router reads `state/` (generated) and the</p>

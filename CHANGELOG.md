@@ -4,7 +4,21 @@ All notable changes to `Agenticplatformsetup`. Format: Keep a Changelog; semver
 per PLAN-2 §5 (MAJOR breaks session/ledger/RouteDecision/EP schemas; MINOR adds
 EPs/fields/profiles; PATCH otherwise).
 
-## [Unreleased]
+## [0.3.1] - 2026-12-05
+
+### Fixed (2026-12-05, wrap-up)
+- `core/ledger.py` could not append on Android FUSE: `journal_lock` raised
+  `OSError: Errno 38` from `flock`, so the shared ledger writer failed in the
+  framework's primary environment. The lock now degrades to single-writer when
+  the filesystem does not support flock.
+- The tracked ledger carried 4 raw `mcp_call` records without `seq`/`id`/`ts`
+  (the rebuild gate correctly stopped with `seq gap (5 -> 0)`). Removed per the
+  approval recorded in HANDOFF Phase 2; repair event `mcp-fix-20261204-01`
+  (seq 6) appended through the shared writer; `rebuild.py --from-events` green.
+- Docs reconciled with the actual tree state (HANDOFF rows 11–12, What-Remains
+  table; details in HANDOFF "Wrap-up pass (2026-12-05)").
+- `registry/models.json` provider tiers marked `deferred (P7)` instead of the
+  ambiguous `unassigned` (offline-first keeps providers unassigned by design).
 
 ### Added (2026-12-02, APS-FEATURES-001 Phase 2)
 - Initialize-aware stdlib MCP clients for Python and TypeScript.

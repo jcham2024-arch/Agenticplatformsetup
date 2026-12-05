@@ -5,15 +5,17 @@ nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit
 </style><p><a href=index.html>← wiki</a> / Plan</p><h1>HANDOFF</h1>
 <h2>State</h2>
 <li>Workspace: AGENT (`/storage/emulated/0/AGENT`), shell + git available.</li>
-<li>Cloud home: github.com/jcham2024-arch/Agenticplatformsetup — `main` @ **66bb82c**</li>
-<p>  (docs close-out for the security hardening pass). CI run `46721147185`: 9/9</p>
-<p>  jobs green. Prior state: `07b056a` (security hardening, CI `46720125506`</p>
-<p>  9/9 green), `26eed32` (NEXT-001 features, v0.3.0), `c601788`.</p>
-<li>Current work in the tree (not yet committed): the hook-layer fix from the</li>
-<p>  architecture audit, and the README rewrite with per-module deep dives under</p>
-<p>  `docs/modules/`.</p>
-<li>Execution record: `.agent/logs/sessions/2026-12-01-security-hardening.md` +</li>
-<p>  git history.</p>
+<li>Cloud home: github.com/jcham2024-arch/Agenticplatformsetup — `main` @ **f5aaad6**</li>
+<p>  (Phase 2 ledger-repair handoff), with the Phase 2 MCP client work committed in</p>
+<p>  `0355ce5` and the stdlib-server conformance in `90785aa`. Earlier: `66bb82c`</p>
+<p>  (docs close-out, CI `46721147185` 9/9 green), `07b056a` (security hardening,</p>
+<p>  CI `46720125506` 9/9 green), `26eed32` (NEXT-001 features, v0.3.0).</p>
+<li>Wrap-up pass (2026-12-05, this tree): ledger repair applied (4 raw `mcp_call`</li>
+<p>  records removed, repair event `mcp-fix-20261204-01` seq 6, rebuild gate green),</p>
+<p>  `core/ledger.py` flock fallback for filesystems without flock (Android FUSE),</p>
+<p>  full verification sweep green (session log `.agent/logs/sessions/2026-12-05-wrapup.md`).</p>
+<li>Execution record: `.agent/logs/sessions/2026-12-05-wrapup.md` +</li>
+<p>  `.agent/logs/sessions/2026-12-01-security-hardening.md` + git history.</p>
 <li>2026-11-27 events: external repo review caught sha-rotated blob/path assignments</li>
 <p>  in `7223c9df` (root + ~20 framework files held neighboring content) → repaired in</p>
 <p>  `07ffd5b9` (verified by raw-content fetches); workspace rewind deleted local</p>
@@ -32,8 +34,8 @@ nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit
 <p>| 8 | NEXT-001 features (2026-11-30) | MCP stdlib server+client, permission presets + executor (EP-8), PTC (`agentic_tools`), hooks, replay, Web UI, gate 16 (20 tests) — version 0.3.0, CI `feature-gates` job; see CONTEXT §B3 |</p>
 <p>| 9 | Security hardening (2026-12-01, `07b056a`) | workspace containment (hydrator, wiki builder, web UI, read tools), ledger lock + seq cache, per-run PTC context, sidecar line count, verify gate 15 crash, MCP client process handling, stale example golden, `engines.node` &gt;=20.13, `tests/ts/paths.test.ts` |</p>
 <p>| 10 | Docs close-out (2026-12-01, `66bb82c`) | HANDOFF, ci-runs.md, INCIDENTS.md, session summary, CONTEXT/CHANGELOG refresh |</p>
-<p>| 11 | Hook layer fix (in tree, uncommitted) | `.agent/core/{hooks,hook_bridge,ledger,executor}.py` — the shipped `PreToolUse` hook never fired and nothing called the registry; now argv-split, cwd-correct, non-zero exit = failure, wired into the executor, hooks ship empty so the tool surface works |</p>
-<p>| 12 | README rewrite (in tree, uncommitted) | `README.md` rewritten as a self-contained guide (no references to other projects) + `docs/modules/` deep dives, one per subsystem |</p>
+<p>| 11 | Hook layer fix — landed | `.agent/core/{hooks,hook_bridge,ledger,executor}.py` — the shipped `PreToolUse` hook never fired and nothing called the registry; now argv-split, cwd-correct, non-zero exit = failure, wired into the executor, hooks ship empty so the tool surface works. Committed via `b319232` |</p>
+<p>| 12 | README rewrite — closed | The standalone-README rewrite survived in `0355ce5`/`90785aa` edits; the separate `docs/modules/` deep dives were lost in a workspace rewind. README has no `docs/modules` links (verified), so nothing is broken — closed without recreating the files |</p>
 <h2>PUSHED — CI GREEN (2026-12-01)</h2>
 <p>`26eed32` was already on origin (`c601788` was the remote head), so the older</p>
 <p>&quot;PENDING PUSH&quot; note was stale. Its CI run was **red**, not green: the</p>
@@ -52,11 +54,11 @@ nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit
 <h2>What Remains</h2>
 <p>| Task | Status | Notes |</p>
 <p>|---|---|---|</p>
-<p>| registry/models.json tiers | open | placeholders `unassigned` until the operator picks models |</p>
+<p>| registry/models.json tiers | deferred | P7 paid side; offline-first keeps providers unassigned by design — `status: deferred (P7)` recorded in the file |</p>
 <p>| skills library | open | starts empty — settled (PLAN-2 §7, rationale in README/CONTRIBUTING) |</p>
-<p>| 4 instruction MDs not attached | open | ROUTER-EXECUTOR-REVISION, DEFAULT-STATE-PUNCHLIST, APEX-VERIFICATION-HARDENING, PROJECT-FAMILY-ARCHITECTURE — superseded in part by the built router; review before attaching |</p>
-<p>| Python-twin cross-check of loop fixtures | optional | gate 12 green on both runtimes&#x27; constants parity + fixtures; a direct python3 loop_detector.py pass over the same sessions would be belt-and-braces |</p>
-<p>| `docs/modules/` deep dives | in tree, uncommitted | `README.md` links four files; only the index exists so far — the other three must land in the same commit or the links break |</p>
+<p>| 4 instruction MDs not attached | resolved-obsolete | ROUTER-EXECUTOR-REVISION, DEFAULT-STATE-PUNCHLIST, APEX-VERIFICATION-HARDENING, PROJECT-FAMILY-ARCHITECTURE — the files exist in no tree or remote; the built router supersedes them. Closing without attaching |</p>
+<p>| Python-twin cross-check of loop fixtures | optional | gate 12 green on both runtimes&#x27; constants parity + fixtures; a direct python3 loop_detector.py pass over the same sessions would be belt-and-braces — skipped at wrap-up |</p>
+<p>| `docs/modules/` deep dives | resolved-obsolete | lost in a workspace rewind; README has no `docs/modules` links (verified 2026-12-05) — closed without recreating the files |</p>
 <p>| Extension-event naming | open | `apex.*` / `gemui.*` namespaces remain in `src/shared/types.ts`, `src/export.ts` and the export fixtures. The README now describes them generically. Renaming the namespaces is a wire-format change (MAJOR by this repo&#x27;s own rules) and needs the user&#x27;s decision |</p>
 <h2>Unresolved Issues</h2>
 <p>1. JSON files (agents.json, models.json, routing.json, FRAMEWORK.json, template</p>
@@ -125,3 +127,43 @@ nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit
 <p>Python and TypeScript verifiers with 0 failures, route parity OK, and</p>
 <p>`git diff --check` exit 0. Phase 1 may now be committed; Phase 2 still requires</p>
 <p>separate approval.</p>
+<h2>Phase 2 ledger repair — invalid `mcp_call` records</h2>
+<p>Phase 2 MCP CLI smoke calls wrote four `mcp_call` records directly to</p>
+<p>`.agent/ledger/events.jsonl` without `seq`, `id`, or `ts`. The Python rebuild</p>
+<p>gate correctly stopped with `seq gap (5 -&gt; 0)`. The user explicitly approved</p>
+<p>removing those four corrupt lines.</p>
+<p>Repair rules:</p>
+<p>1. Never append raw MCP events. Python uses `.agent/tools/mcp_ledger.py`, which</p>
+<p>   delegates to `.agent/core/ledger.py::append_event`; TypeScript uses</p>
+<p>   `src/ledger.ts`.</p>
+<p>2. Both writers must fill `seq`, `id`, `schema_version`, and `ts` before the</p>
+<p>   event reaches JSONL.</p>
+<p>3. `AGENT_LEDGER` redirects test writes to a temporary ledger so the tracked</p>
+<p>   ledger remains unchanged during verification.</p>
+<p>4. After any MCP call smoke test, run `python3 .agent/tools/rebuild.py</p>
+<p>   --from-events`; a seq gap is a failed gate, not a repairable warning.</p>
+<p>5. The repair is recorded as ledger event seq 6, `mcp-fix-20261204-01`, with</p>
+<p>   the user approval and original failure signature.</p>
+<p>Phase 2 remains uncommitted until the ledger rebuild, all Python gates, all</p>
+<p>compiled TypeScript suites, both verifiers, router parity, JSONL validation,</p>
+<p>and `git diff --check` pass together. Phase 3 still requires separate approval.</p>
+<h2>Wrap-up pass (2026-12-05)</h2>
+<p>Scope: approved wrap-up plan (ledger repair, verification sweep, docs</p>
+<p>reconciliation, deferred-status polish). Evidence, all fresh this session:</p>
+<li>TS build exit 0; TS tests 14/14 suites, 76/76 pass, 0 fail (14 files run</li>
+<p>  directly — the `node --test` runner mode stays broken in this shell).</p>
+<li>Python gates 5/5 suites, 47 tests OK; TS verify 0 failures;</li>
+<p>  `verify.py --fixtures` 0 failures; router parity PASS (51 routes);</p>
+<p>  `git diff --check` exit 0.</p>
+<li>Ledger: 4 raw `mcp_call` records removed (approval in the Phase 2 section</li>
+<p>  above); repair event `mcp-fix-20261204-01` seq 6 appended via the shared</p>
+<p>  writer; `rebuild.py --from-events` green (last_seq 6, no gap).</p>
+<li>Framework fix found during the repair: `core/ledger.py::journal_lock` now</li>
+<p>  degrades to single-writer when the filesystem lacks flock (OSError ENOSYS on</p>
+<p>  Android FUSE) instead of failing every append in the primary environment.</p>
+<li>Docs reconciled with reality: rows 11–12 and the What-Remains table updated</li>
+<p>  (hook fix landed in `b319232`; `docs/modules` deep dives lost in a rewind and</p>
+<p>  closed as obsolete — README has no links to them; instruction MDs closed as</p>
+<p>  obsolete — no tree or remote contains them).</p>
+<p>Raw outputs: `.agent/logs/builds/2026-12-05-wrapup/`. Session log:</p>
+<p>`.agent/logs/sessions/2026-12-05-wrapup.md`.</p>

@@ -1,0 +1,13 @@
+verify — TS-side acceptance (PLAN-2 §6) + fixtures
+[PASS] 200-line cap: all files <=200
+[PASS] JSON schema_version: all present
+[PASS] no-paid-leakage: clean
+[PASS] seed files: present
+[PASS] gate 10: wiki --check: --check ok: two consecutive builds identical
+[PASS] invariant 8: sidecars --check: --check ok: 19 ts file(s), all sidecars present
+[PASS] gate 11: routing fixtures: GATE 11: PASS
+[PASS] gate 12: loop fixtures: {"detected":8,"expected_loop":8,"misses":[],"misfires":[],"precision_pct":100.0,"sessions":10}
+[PASS] gate 13: rebuild fixtures: {"fixtures":5,"mismatched":[]}
+[PASS] gate 14: export fixtures: {"failed":[],"frames":2}
+[PASS] gate 15: examples end-to-end: 3 example(s) match expected
+0 failure(s)

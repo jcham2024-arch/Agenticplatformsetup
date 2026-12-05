@@ -1,0 +1,202 @@
+✔ bootstrap validates the real seed and prints the readiness line (155.27875ms)
+✔ bootstrap header carries the VERSION (125.433334ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 317.32
+PASS dist/tests/ts/bootstrap.test.js
+✔ canonicalJson sorts keys recursively (6.780677ms)
+✔ canonicalJson uses compact separators (no whitespace) (0.941041ms)
+✔ canonicalLine adds exactly one trailing newline (0.725313ms)
+✔ RouteDecision payload round-trips through canonical JSON (2.840468ms)
+✔ arrays preserve order, objects get sorted (0.948281ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 54.71
+PASS dist/tests/ts/canonical.test.js
+✔ gate 15: 3 examples, all matching expected.json (19.90224ms)
+✔ every example dir carries README + expected.json (3.811355ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 68.75599
+PASS dist/tests/ts/examples.test.js
+✔ downgrade strips apex.* events and keeps open-core events byte-identical (8.973281ms)
+✔ downgrade strips gemui.* too (0.777708ms)
+✔ upgrade is lossless: re-adds exactly what downgrade removed (1.411042ms)
+✔ schema_version is additive-only: downgrade never lowers it (0.591094ms)
+✔ gate 14: 2 fixture frames round-trip (10.334167ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 58.187552
+PASS dist/tests/ts/export.test.js
+✔ refuses a decision-less request (invariant 3) (9.713958ms)
+✔ unknown constraint key fails loudly (2.419219ms)
+✔ assembles named files in order, skips missing (12.794844ms)
+✔ envelope head matches the prompts/envelope contract (2.921042ms)
+✔ over-ceiling bundle truncates at file boundaries with a notice (4.64526ms)
+✔ deterministic: same inputs, same bundle text, always (6.561928ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 82.303698
+PASS dist/tests/ts/hydrator.test.js
+✔ stagnation: 3 identical (sha,status) turns -> warning (12.520261ms)
+✔ stagnation: 2 identical turns are clear (2.364115ms)
+✔ failure_persistence: same signature 2x at tail -> warning (0.774427ms)
+✔ repetition: same tool+args 3x in 6-turn window -> warning (1.027448ms)
+✔ repetition: args differ -> no signal (legitimate iteration) (0.903073ms)
+✔ intent_gap: strong phrase + same action pair -> halt (Python parity) (0.820364ms)
+✔ intent_gap: pair followed by a different action -> warning (0.776511ms)
+✔ intent_gap: two consecutive -> halt (0.78875ms)
+✔ intent_gap: weak fillers do not count (0.850521ms)
+✔ worst: halt > warning > clear (1.664011ms)
+✔ empty turns -> no signals (0.750416ms)
+✔ gate 12: 10 fixtures, 8 loop / 2 clear, precision >= 0.8 (12.3725ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 82.637396
+PASS dist/tests/ts/loop-detector.test.js
+✔ initialize-aware client lists tools (148.656249ms)
+✔ initialize-aware client calls tools (162.292135ms)
+✔ routeWithMcp adds typed tool metadata (2.078698ms)
+✔ routeWithMcp keeps local route without a safe match (0.659063ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 344.998073
+PASS dist/tests/ts/mcp-client.test.js
+✔ initialize returns protocol, capabilities, and server info (14.213489ms)
+✔ tools/list returns four tools in contract order (0.768958ms)
+✔ route_decision returns the typed router payload as a JSON object (1.666823ms)
+✔ memory_query rejects an unknown tier (1.056406ms)
+✔ unknown method returns method-not-found (0.816042ms)
+✔ unknown tool returns invalid params (0.834896ms)
+✔ ledger_read rejects a boolean limit (0.735885ms)
+✔ router remains the source of the route payload (0.559218ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 56.889167
+PASS dist/tests/ts/mcp-server.test.js
+✔ a path inside the workspace resolves (10.099062ms)
+✔ a parent-relative path that escapes is rejected (2.915781ms)
+✔ an absolute path outside the workspace is rejected (0.953489ms)
+✔ a sibling directory sharing the workspace prefix is rejected (2.327865ms)
+✔ a symlink pointing outside the workspace is rejected (1.919844ms)
+✔ hydrator skips a target that escapes the workspace (7.093437ms)
+✔ wiki build refuses a manifest page outside the wiki root (3.096927ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 65.131198
+PASS dist/tests/ts/paths.test.js
+✔ fold: empty events -> empty state (8.027187ms)
+✔ fold: counts events per run and per type (3.999375ms)
+✔ fold: seq gap -> corruption error (never skip) (1.722343ms)
+✔ fold: deterministic — same events, same state, always (0.852708ms)
+✔ gate 13: 5 fixtures byte-identical, 5 consecutive runs (25.81ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 75.988594
+PASS dist/tests/ts/rebuild.test.js
+✔ rule tier: skill queries -> DIRECT at confidence 1.0 (7.88375ms)
+✔ rule tier: .md paths -> STAIR (0.695989ms)
+✔ rule tier: relational words -> GRAPH (0.856667ms)
+✔ classifier tier: two domain signals reach the floor (1.467917ms)
+✔ fuzzy tier: no signals -> ambiguous (1.096771ms)
+✔ fuzzy tier: best-overlap entry becomes the target (0.569479ms)
+✔ classifier tier: below-floor query stays fuzzy (0.706354ms)
+✔ pyFloat renders integral floats Python-style (0.677552ms)
+✔ distributionJson matches golden byte-for-byte (3.98698ms)
+✔ distributionJson zero-total does not emit NaN (1.388646ms)
+✔ distributionJson key order is sorted (canonical) (2.603542ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 64.300053
+PASS dist/tests/ts/router.test.js
+✔ ts file over 40 lines without sidecar is a violation (28.720834ms)
+✔ a file of exactly 40 lines needs no sidecar (1.058125ms)
+✔ ts file with an adjacent .md sidecar passes (2.215677ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 47.315104
+PASS dist/tests/ts/sidecars.test.js
+✔ verify on the real repo: 0 failures, exit 0 (281.20099ms)
+✔ verify reports every gate it ran (265.026145ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 566.876718
+PASS dist/tests/ts/verify.test.js
+✔ gate 10: two consecutive builds byte-identical (159.541198ms)
+✔ llms.txt: twin-parity header + bullet per manifest doc (55.250677ms)
+✔ search.json: twin-parity keys (title/page/sha/layer) and sha256[:8] (52.650156ms)
+✔ broken manifest src = build failure (3.684687ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 302.644375
+PASS dist/tests/ts/wiki.test.js

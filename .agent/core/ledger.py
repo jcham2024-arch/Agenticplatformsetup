@@ -50,10 +50,16 @@ def journal_lock(path: Path) -> Iterator[None]:
     path.parent.mkdir(parents=True, exist_ok=True)
     handle = path.open("a", encoding="utf-8")
     try:
-        flock(handle.fileno(), LOCK_EX)
+        try:
+            flock(handle.fileno(), LOCK_EX)
+        except OSError:
+            pass  # filesystem without flock (e.g. Android FUSE): single-writer fallback
         yield
     finally:
-        flock(handle.fileno(), LOCK_UN)
+        try:
+            flock(handle.fileno(), LOCK_UN)
+        except OSError:
+            pass
         handle.close()
 
 

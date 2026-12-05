@@ -285,7 +285,7 @@ them in place via the edit protocol (diffs/appends).
 
 - This repo is 100% MIT, stdlib-only (Python 3.11+), offline, zero paid deps.
 - Extension points EP-1…EP-8 ship here as: interface + wire JSON schema + reference
-  implementation (open-source) + stub + conformance test (`docs/extension-points.md`,
+  implementation (open source) + stub + conformance test (`docs/extension-points.md`,
   spec 14).
 - Paid may not: modify core, fork, require network from open source, require a
   provider, put paid data in the open ledger schema (namespaced `apex.*`/`gemui.*`
@@ -332,18 +332,23 @@ them in place via the edit protocol (diffs/appends).
 
 ## State
 
-- Workspace: AGENT (`/storage/emulated/0/AGENT`), file-tools-only session (no shell).
-- Cloud home: github.com/jcham2024-arch/Agenticplatformsetup — `main` @ **07ffd5b9**
-  (P1–P5 build `7223c9df`, blob/path repair `07ffd5b9`, v2 ingestion in progress).
-- Execution record: `.agent/logs/sessions/2026-11-26-p1-p5-build.md` + git history.
-  (The SDD ledger `.superpowers/sdd/BUILD-STEPS/progress.md` was lost in a local
-  workspace rewind at 2026-11-27T01:08:47Z; commits are the record now.)
+- Workspace: AGENT (`/storage/emulated/0/AGENT`), shell + git available.
+- Cloud home: github.com/jcham2024-arch/Agenticplatformsetup — `main` @ **f5aaad6**
+  (Phase 2 ledger-repair handoff), with the Phase 2 MCP client work committed in
+  `0355ce5` and the stdlib-server conformance in `90785aa`. Earlier: `66bb82c`
+  (docs close-out, CI `46721147185` 9/9 green), `07b056a` (security hardening,
+  CI `46720125506` 9/9 green), `26eed32` (NEXT-001 features, v0.3.0).
+- Wrap-up pass (2026-12-05, this tree): ledger repair applied (4 raw `mcp_call`
+  records removed, repair event `mcp-fix-20261204-01` seq 6, rebuild gate green),
+  `core/ledger.py` flock fallback for filesystems without flock (Android FUSE),
+  full verification sweep green (session log `.agent/logs/sessions/2026-12-05-wrapup.md`).
+- Execution record: `.agent/logs/sessions/2026-12-05-wrapup.md` +
+  `.agent/logs/sessions/2026-12-01-security-hardening.md` + git history.
 - 2026-11-27 events: external repo review caught sha-rotated blob/path assignments
   in `7223c9df` (root + ~20 framework files held neighboring content) → repaired in
   `07ffd5b9` (verified by raw-content fetches); workspace rewind deleted local
   `.agent/` + root contract files → CONTEXT/HANDOFF restored from file-history,
-  remote is canonical; WA-APS-001 + WA-COMMERCIAL-001 ingested (PLAN-2.md, specs
-  13–15, BUILD-STEPS §v2, scaffolding).
+  remote is canonical.
 
 ## Committed Changes (built this session)
 
@@ -355,46 +360,169 @@ them in place via the edit protocol (diffs/appends).
 | 4 | P4 factories | `workspace-factory/` (README + 18 templates), `role-factory/README.md` |
 | 5 | P5 verification | `CONTEXT.md`, edit dry run (`specs/_selfcheck-seed.md` + diff-log sc-0001…0004), session summary, this file |
 | 6 | P3-mem (v2) | `memory/` 3 tiers + 6 lessons + episodic chain, `ledger/events.jsonl` (backfilled), spec-gap + loop workflows (BUILD-STEPS §v2 steps 5–7) |
+| 7 | P6 TS runtime (2026-11-30) | `src/` 11 modules + sidecars, `tests/ts/` 11 suites (54 tests), fixtures (routing/loops/rebuild/export/hydrator), `examples/` 3, gates 11–15 green, all 8 CLI subcommands live — commits 83e25058…af229530 |
+| 8 | NEXT-001 features (2026-11-30) | MCP stdlib server+client, permission presets + executor (EP-8), PTC (`agentic_tools`), hooks, replay, Web UI, gate 16 (20 tests) — version 0.3.0, CI `feature-gates` job; see CONTEXT §B3 |
+| 9 | Security hardening (2026-12-01, `07b056a`) | workspace containment (hydrator, wiki builder, web UI, read tools), ledger lock + seq cache, per-run PTC context, sidecar line count, verify gate 15 crash, MCP client process handling, stale example golden, `engines.node` >=20.13, `tests/ts/paths.test.ts` |
+| 10 | Docs close-out (2026-12-01, `66bb82c`) | HANDOFF, ci-runs.md, INCIDENTS.md, session summary, CONTEXT/CHANGELOG refresh |
+| 11 | Hook layer fix — landed | `.agent/core/{hooks,hook_bridge,ledger,executor}.py` — the shipped `PreToolUse` hook never fired and nothing called the registry; now argv-split, cwd-correct, non-zero exit = failure, wired into the executor, hooks ship empty so the tool surface works. Committed via `b319232` |
+| 12 | README rewrite — closed | The standalone-README rewrite survived in `0355ce5`/`90785aa` edits; the separate `docs/modules/` deep dives were lost in a workspace rewind. README has no `docs/modules` links (verified), so nothing is broken — closed without recreating the files |
+
+## PUSHED — CI GREEN (2026-12-01)
+
+`26eed32` was already on origin (`c601788` was the remote head), so the older
+"PENDING PUSH" note was stale. Its CI run was **red**, not green: the
+`typescript` job failed on the stale `examples/01-router-query/expected.json`
+(`meta.execution_mode` was added by NEXT-001 but the golden was never
+updated), which also failed verify gate 15.
+
+Fixed and pushed in `07b056a` — security hardening pass:
+- workspace containment (hydrator, wiki builder, web UI, read tools)
+- ledger append lock + seq cache; per-run PTC context files
+- sidecar line count, verify gate 15 crash, MCP client process handling
+- stale example golden; `engines.node` >=20.13
+- new suites: `tests/ts/paths.test.ts` (7), `.agent/tools/security_gates_test.py`
+  (gate 16 now 30 tests across 4 suites)
+
+CI run `46720125506` on `07b056a`: **9/9 jobs green**. Local: TS 62/62,
+Python gates 30/30, `verify.py --fixtures` 0 failures, TS verify 0 failures.
 
 ## What Remains
 
 | Task | Status | Notes |
 |---|---|---|
-| P6 git init + .gitignore | blocked | needs shell |
-| P6 node/tsc gate | blocked | verify before any `src/` work; absent ⇒ stop and ask |
-| P6 TypeScript `src/` | blocked | specs 01+09 (domain/repositories/services/cli) |
-| P6 validators + generators | blocked | check-lines, build-graph, build-wiki (+llms.txt), framework-sync, stamp |
-| P6 hooks + gate watcher | blocked | edit-protocol enforcement at tool boundary |
-| P1′ scaffolding | done this pass | docs/extension-points.md, LICENSE, CHANGELOG, CONTRIBUTING, .gitignore, adr/0001+index, ci.yml (authored) |
-| P3-mem | done this pass | memory/ 3 tiers (6 lessons seeded, episodic genesis + chain index), ledger/events.jsonl (5 backfilled entries), handling-a-spec-gap.md + handling-a-loop.md; gates: 1–3 met, 4–5 authored (spec 13) |
-| P2′ → P6-alt | pending | per BUILD-STEPS §v2; gates authored, execute when shell/CI exists |
-| registry/models.json tiers | open | placeholders `unassigned` until operator picks models |
+| registry/models.json tiers | deferred | P7 paid side; offline-first keeps providers unassigned by design — `status: deferred (P7)` recorded in the file |
 | skills library | open | starts empty — settled (PLAN-2 §7, rationale in README/CONTRIBUTING) |
-| 4 instruction MDs not attached | open | ROUTER-EXECUTOR-REVISION, DEFAULT-STATE-PUNCHLIST, APEX-VERIFICATION-HARDENING, PROJECT-FAMILY-ARCHITECTURE — attach before P4′/P5′ if they change the router/executor split |
+| 4 instruction MDs not attached | resolved-obsolete | ROUTER-EXECUTOR-REVISION, DEFAULT-STATE-PUNCHLIST, APEX-VERIFICATION-HARDENING, PROJECT-FAMILY-ARCHITECTURE — the files exist in no tree or remote; the built router supersedes them. Closing without attaching |
+| Python-twin cross-check of loop fixtures | optional | gate 12 green on both runtimes' constants parity + fixtures; a direct python3 loop_detector.py pass over the same sessions would be belt-and-braces — skipped at wrap-up |
+| `docs/modules/` deep dives | resolved-obsolete | lost in a workspace rewind; README has no `docs/modules` links (verified 2026-12-05) — closed without recreating the files |
+| Extension-event naming | open | `apex.*` / `gemui.*` namespaces remain in `src/shared/types.ts`, `src/export.ts` and the export fixtures. The README now describes them generically. Renaming the namespaces is a wire-format change (MAJOR by this repo's own rules) and needs the user's decision |
 
 ## Unresolved Issues
 
 1. JSON files (agents.json, models.json, routing.json, FRAMEWORK.json, template
-   registry) are validated by structural read only — no parser offline; machine
-   validation is P6 (`schema_version` gate). Evidence: ledger flags per file.
-2. diff-log fingerprints use bytes/lines, not sha256 (no shell). Corrections live in
-   sc-0004; schema treats `uncomputed:offline` as an error until P6 — accepted,
+   registry) are validated by structural read only — the `schema_version` gate
+   checks presence, not the shape of every field.
+2. diff-log fingerprints use bytes/lines, not sha256. Corrections live in
+   sc-0004; the schema treats `uncomputed:offline` as an error — accepted and
    ledgered.
-3. `plans` stale refs fixed pre-build (duplicate step 17, path renames) — pushed
-   fix not yet re-synced to GitHub (repo has pre-fix BUILD-STEPS/PLAN).
+3. `docs/compatibility.md` still describes a three-way version matrix that
+   names external products. It was left as-is because `PLAN-2.md` §5 and
+   `specs/14` require that file to exist in that shape; the README no longer
+   depends on it.
+4. `specs/12-apex-merge.md` keeps its historical name and its references to
+   external projects. It is a design record, not current-state documentation;
+   renaming it would touch the docs manifest and the wiki golden.
 
 ## Notes for Next Agent
 
-- P6 hazard: the workspace root already contains a `.git/` directory — inspect it
+- The workspace root already contains a `.git/` directory — inspect it
   (`git status`, remote, history) before any `git init`; do not blindly re-init.
-
+- `git pull` before starting if the device clone may be behind main.
+- `node --test` runner mode is broken in the AndroidHarness shell (it injects
+  `--heap-prof-interval` into execArgv). Run each compiled test file directly:
+  `node dist/tests/ts/<name>.test.js`. CI uses `node --test` and passes.
 - Do: read `AGENTS.md` → `core/constitution.md` → your profile before acting.
 - Do: follow `.agent/contracts/edit-protocol.md` — diffs/appends only; journal everything
   (`logs/diff-log.jsonl` schema in `specs/03`).
 - Don't: edit `core/` in a child; overrides go in marked `> @override` sections.
 - Don't: run P6 steps without the node/tsc gate (constitution rule 4 — no silent
   fallback).
-- The ledger's Ruling: lines are binding context — read them before deviating.
+- Don't: trust a green claim without the CI run id — run 46568656722 was red
+  while HANDOFF claimed it was green.
+
+## Phase 1 agent-loop incident — TypeScript MCP CLI keepalive
+
+During APS-FEATURES-001 Phase 1, the agent repeatedly edited the same
+`src/cli.ts` MCP keepalive block without making a verified behavioral change.
+The issue was that stdin lifecycle ownership was split between `src/cli.ts`
+and `src/mcp-server.ts`: the CLI tried several equivalent combinations of
+`process.exit`, `process.stdin.resume()`, and a `close` handler while the
+server module already registered stdin `data`/`end`/`close` handlers. Because
+each edit changed syntax rather than the root-cause hypothesis, the next
+verification exposed another variation and triggered another edit.
+
+This matched the framework's repetition signal: same file, same action,
+similar result, with no change to the underlying hypothesis. The agent stopped
+after the user identified the loop. The intended final ownership is:
+
+- `src/mcp-server.ts` owns stdin framing, `data`/`end`/`close` handlers, and
+  `process.stdin.resume()`.
+- `src/cli.ts` validates `mcp serve` arguments and avoids immediate
+  `process.exit(0)` for the successful server path.
+
+To avoid repeating this failure:
+
+1. Before editing a lifecycle boundary, identify the single owner of the
+   resource. Do not register duplicate stdin or shutdown handlers.
+2. After the second equivalent-looking edit, stop changing code. Re-read the
+   full function and state the root-cause hypothesis before another edit.
+3. Change the hypothesis between attempts. Equivalent rewrites are another
+   loop, not a diagnosis.
+4. Use one targeted verification command immediately after each edit. If the
+   same symptom remains, inspect ownership and event ordering rather than
+   toggling code.
+5. Apply the loop workflow in `.agent/behaviors/workflows/handling-a-loop.md`:
+   warning after the first repeated action, halt after the second, record the
+   signal, and change approach before continuing.
+6. Keep the failed variants out of the diff. The incident and intended shape
+   belong here; only the verified final implementation belongs in source.
+
+Phase 1 was not committed after this incident. The intended `undefined` return
+for a successful `mcp serve` path in `src/cli.ts` received one clean recovery
+verification: TypeScript initialize smoke exit 0, Python 40/40 feature tests,
+8/8 MCP TypeScript tests, all 13 compiled TypeScript suites passed individually,
+Python and TypeScript verifiers with 0 failures, route parity OK, and
+`git diff --check` exit 0. Phase 1 may now be committed; Phase 2 still requires
+separate approval.
+
+## Phase 2 ledger repair — invalid `mcp_call` records
+
+Phase 2 MCP CLI smoke calls wrote four `mcp_call` records directly to
+`.agent/ledger/events.jsonl` without `seq`, `id`, or `ts`. The Python rebuild
+gate correctly stopped with `seq gap (5 -> 0)`. The user explicitly approved
+removing those four corrupt lines.
+
+Repair rules:
+
+1. Never append raw MCP events. Python uses `.agent/tools/mcp_ledger.py`, which
+   delegates to `.agent/core/ledger.py::append_event`; TypeScript uses
+   `src/ledger.ts`.
+2. Both writers must fill `seq`, `id`, `schema_version`, and `ts` before the
+   event reaches JSONL.
+3. `AGENT_LEDGER` redirects test writes to a temporary ledger so the tracked
+   ledger remains unchanged during verification.
+4. After any MCP call smoke test, run `python3 .agent/tools/rebuild.py
+   --from-events`; a seq gap is a failed gate, not a repairable warning.
+5. The repair is recorded as ledger event seq 6, `mcp-fix-20261204-01`, with
+   the user approval and original failure signature.
+
+Phase 2 remains uncommitted until the ledger rebuild, all Python gates, all
+compiled TypeScript suites, both verifiers, router parity, JSONL validation,
+and `git diff --check` pass together. Phase 3 still requires separate approval.
+
+## Wrap-up pass (2026-12-05)
+
+Scope: approved wrap-up plan (ledger repair, verification sweep, docs
+reconciliation, deferred-status polish). Evidence, all fresh this session:
+
+- TS build exit 0; TS tests 14/14 suites, 76/76 pass, 0 fail (14 files run
+  directly — the `node --test` runner mode stays broken in this shell).
+- Python gates 5/5 suites, 47 tests OK; TS verify 0 failures;
+  `verify.py --fixtures` 0 failures; router parity PASS (51 routes);
+  `git diff --check` exit 0.
+- Ledger: 4 raw `mcp_call` records removed (approval in the Phase 2 section
+  above); repair event `mcp-fix-20261204-01` seq 6 appended via the shared
+  writer; `rebuild.py --from-events` green (last_seq 6, no gap).
+- Framework fix found during the repair: `core/ledger.py::journal_lock` now
+  degrades to single-writer when the filesystem lacks flock (OSError ENOSYS on
+  Android FUSE) instead of failing every append in the primary environment.
+- Docs reconciled with reality: rows 11–12 and the What-Remains table updated
+  (hook fix landed in `b319232`; `docs/modules` deep dives lost in a rewind and
+  closed as obsolete — README has no links to them; instruction MDs closed as
+  obsolete — no tree or remote contains them).
+
+Raw outputs: `.agent/logs/builds/2026-12-05-wrapup/`. Session log:
+`.agent/logs/sessions/2026-12-05-wrapup.md`.
 
 
 ===== Build specs — index (specs/README.md) =====
@@ -409,7 +537,7 @@ Update this file in the same change that adds/removes a spec.
 | [01-framework-spec.md](01-framework-spec.md) | `.agent/` tree, per-file purpose, kept/dropped/improved vs WorkspaceAlpha |
 | [02-edit-protocol.md](02-edit-protocol.md) | Diff/append-only editing: formats, failure modes, recovery |
 | [03-diff-log-and-rebuild.md](03-diff-log-and-rebuild.md) | `diff-log.jsonl` schema, WAL ordering, snapshot + replay rebuild |
-| [04-roles-and-protocol.md](04-roles-and-protocol.md) | conceptualizer/taskmaster roles, message contract, gates |
+| [04-roles-and-protocol.md](04-roles-and-protocol.md) | conceptualizer/taskmaster/integrator roles, message contract, gates |
 | [05-constitution-draft.md](05-constitution-draft.md) | Hard-rules draft for `.agent/constitution.md` |
 | [06-observation-and-recovery.md](06-observation-and-recovery.md) | Tool observation contract, error recovery contract |
 | [07-logging-and-benchmarks.md](07-logging-and-benchmarks.md) | logs/ discipline, benchmark metrics and definitions |
@@ -423,7 +551,8 @@ Update this file in the same change that adds/removes a spec.
 | [15-runtime-stdlib.md](15-runtime-stdlib.md) | Python stdlib runtime (P6-alt): bootstrap, cascade router, loop detector, verifier |
 
 Related outside `specs/`: [PLAN.md](../PLAN.md) (plan, phases, acceptance),
-[instructions/BUILD-STEPS.md](../instructions/BUILD-STEPS.md) (ordered build steps).
+[PLAN-2.md](../PLAN-2.md) (revised plan: WA-APS-001 + WA-COMMERCIAL-001 ingestion),
+[instructions/BUILD-STEPS.md](../instructions/BUILD-STEPS.md) (ordered build steps + §v2).
 
 
 ===== Framework structure (specs/01-framework-spec.md) =====
@@ -1299,6 +1428,18 @@ deterministic FUZZY fallback cover the real cases.
   Ships with one self-check (known query → expected file); an untested branch is
   unfinished logic.
 
+## Cascade middle tier (added by WA-APS-001 Addition 1)
+
+The 2-tier table above gains a deterministic middle tier — a keyword-weighted
+scoring function in `tools/router.py` (NOT an LLM): tier 1 rules (confidence 1.0)
+→ tier 2 classifier (confidence = weighted score) → tier 3 FUZZY only when
+confidence < 0.6, logging a `router_ambiguous` ledger event with the query and the
+chosen fallback. Every route emits a typed `RouteDecision` (invariant 3).
+
+Gate: 50 fixtures in `tests/fixtures/routing/` — rules ≥60%, classifier ≥30% of
+the remainder, FUZZY <10%. Executed at P4′/CI (authored-then-run per
+verification.md).
+
 ## Node model (state/, generated)
 
 `state/graph.json` + `state/manifest.json` are generated from the CONTEXT.md-indexed
@@ -1343,18 +1484,6 @@ overflow is reported with next_actions (observation contract). Per-tool-result c
 truncate the tail, keep head + last lines, emit a truncation notice — never silently
 drop. Default ceiling: 25,000 tokens; per-role override allowed in config/routing.json.
 Manual equivalent until P6: stage 01 states the files loaded and their sizes.
-
-## Cascade middle tier (added by WA-APS-001 Addition 1)
-
-The 2-tier table above gains a deterministic middle tier — a keyword-weighted
-scoring function in `tools/router.py` (NOT an LLM): tier 1 rules (confidence 1.0)
-→ tier 2 classifier (confidence = weighted score) → tier 3 FUZZY only when
-confidence < 0.6, logging a `router_ambiguous` ledger event with the query and the
-chosen fallback. Every route emits a typed `RouteDecision` (invariant 3).
-
-Gate: 50 fixtures in `tests/fixtures/routing/` — rules ≥60%, classifier ≥30% of
-the remainder, FUZZY <10%. Executed at P4′/CI (authored-then-run per
-verification.md).
 
 ## Where it sits (OOP)
 
@@ -1521,8 +1650,8 @@ a directory or tar via file tools — no network, no git.
 6. Router config (spec 10): rule table stays default; the graph source points at
    Apex's CONTEXT.md-indexed docs (phase packages, specs, ADRs) — project config in
    `.agent/config/` Local section, not core.
-7. Roles: default 2; Apex adds specialist profiles (coder, reviewer) via TEMPLATE
-   when its benchmarks justify them.
+7. Roles: default 3 (conceptualizer, taskmaster, integrator); Apex adds specialist
+   profiles (coder, reviewer) via TEMPLATE when its benchmarks justify them.
 8. Wiki: generate `wiki/` from Apex docs (build-wiki step) — humans get the HTML view
    of CONTEXT.md-indexed files.
 9. Verify with the child checks (spec 08): ≤200 lines everywhere, CONTEXT.md complete,
@@ -1911,4 +2040,7 @@ ADR references its predecessor.
 | ADR | Title | Status |
 |---|---|---|
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions (+ ADR-0002 directory naming mapping) | accepted |
+| [0003](0003-ts-dependencies.md) | TS runtime: zero runtime dependencies (no Zod) | accepted |
+| [0004](0004-canonical-json.md) | Canonical JSON serializer (both runtimes) | accepted |
+| [0005](0005-ts-runtime.md) | TS runtime module map + CLI surface | accepted |
 
