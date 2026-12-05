@@ -9,7 +9,13 @@
         "turn_end": 1,
         "session_end": 1
       }
+    },
+    "wrapup-20261205": {
+      "events": 1,
+      "types": {
+        "mcp_fix": 1
+      }
     }
   },
-  "last_seq": 5
+  "last_seq": 6
 }

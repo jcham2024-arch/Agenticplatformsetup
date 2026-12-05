@@ -1,0 +1,67 @@
+................
+----------------------------------------------------------------------
+Ran 16 tests in 0.113s
+
+OK
+.......
+----------------------------------------------------------------------
+Ran 7 tests in 0.474s
+
+OK
+..........
+----------------------------------------------------------------------
+Ran 10 tests in 1.295s
+
+OK
+..........
+----------------------------------------------------------------------
+Ran 10 tests in 0.158s
+
+OK
+....
+----------------------------------------------------------------------
+Ran 4 tests in 0.031s
+
+OK
+✔ fold: empty events -> empty state (2.884427ms)
+✔ fold: counts events per run and per type (0.398125ms)
+✔ fold: seq gap -> corruption error (never skip) (0.548959ms)
+✔ fold: deterministic — same events, same state, always (1.785886ms)
+✔ gate 13: 5 fixtures byte-identical, 5 consecutive runs (8.559219ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 29.77625
+✔ canonicalJson sorts keys recursively (2.332657ms)
+✔ canonicalJson uses compact separators (no whitespace) (0.299844ms)
+✔ canonicalLine adds exactly one trailing newline (0.211458ms)
+✔ RouteDecision payload round-trips through canonical JSON (0.95474ms)
+✔ arrays preserve order, objects get sorted (1.432135ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 17.903385
+verify — acceptance script (PLAN-2 §6) + fixtures
+[PASS] 200-line cap: all files <=200
+[PASS] JSON schema_version: all present
+[PASS] no-paid-leakage: clean
+[PASS] seed files: present
+[PASS] gate 10: build_wiki --check: --check ok: two consecutive builds identical
+[PASS] invariant 8: sidecars --check: }
+[PASS] gate 13: rebuild --from-events: }
+[PASS] gate: bootstrap validation: Workspace ready. Read .agent/core/agent.md, then your profile in .agent/profiles/ (conceptualizer, taskmaster, integrator).
+[PASS] gate 11: routing fixtures: GATE 11: PASS
+[PASS] gate 16: feature gates (NEXT-001): OK
+[DEFERRED] gates 12-15 loop/rebuild/export/examples — TS-side PASS; run: node dist/src/cli.js verify
+[DEFERRED] MCP client live-server round-trip — stdlib client verified against echo fixture in gate 16 unit tests; external servers are config, not code
+0 failure(s)
+py verify: 0
+diff-check: 0
