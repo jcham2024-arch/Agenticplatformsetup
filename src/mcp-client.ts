@@ -36,20 +36,20 @@ export function parseMessage(line: string): McpMessage | null {
   try {
     const parsed = JSON.parse(line) as McpMessage | null;
     return parsed && typeof parsed === "object" ? parsed : null;
-  } catch {
-    return null; // one malformed server line must not end the session
-  }
+  } catch { return null; } // one malformed server line must not end the session
 }
 
 export class McpClient {
   private readonly proc: ChildProcessWithoutNullStreams;
+  private readonly requestTimeoutMs: number;
   private nextId = 0;
   private initialized = false;
   private buffer = "";
   private pending = new Map<number, (value: unknown) => void>();
   private failure: Error | null = null;
 
-  constructor(command: string[]) {
+  constructor(command: string[], requestTimeoutMs = 30000) {
+    this.requestTimeoutMs = requestTimeoutMs;
     this.proc = spawn(command[0], command.slice(1), {
       stdio: ["pipe", "pipe", "pipe"],
     });
@@ -72,11 +72,9 @@ export class McpClient {
       const resolve = this.pending.get(message.id ?? -1);
       if (!resolve) continue;
       this.pending.delete(message.id ?? -1);
-      if (message.error) {
-        resolve(new Error(`MCP error: ${JSON.stringify(message.error)}`));
-      } else {
-        resolve(message.result ?? {});
-      }
+      resolve(message.error
+        ? new Error(`MCP error: ${JSON.stringify(message.error)}`)
+        : (message.result ?? {}));
     }
   }
 
@@ -96,7 +94,13 @@ export class McpClient {
     this.proc.stdin.write(JSON.stringify({
       jsonrpc: "2.0", id, method, ...(params === undefined ? {} : { params }),
     }) + "\n");
-    const result = await response;
+    // A wedged server must not hang the session forever (audit 2, finding 6):
+    // only this request rejects; the client stays usable afterwards.
+    const timed = new Promise<never>((_, reject) => setTimeout(() => {
+      this.pending.delete(id);
+      reject(new Error(`MCP request timed out after ${this.requestTimeoutMs}ms`));
+    }, this.requestTimeoutMs));
+    const result = await Promise.race([response, timed]);
     if (result instanceof Error) throw result;
     return result as Record<string, unknown>;
   }
@@ -160,7 +164,6 @@ export function clientFor(server: McpServerConfig): McpClient {
   }
   return new McpClient([server.command, ...(server.args ?? [])]);
 }
-
 const STOPWORDS = new Set(["a", "an", "and", "for", "get", "in", "of", "the", "to"]);
 
 export function routeWithMcp(

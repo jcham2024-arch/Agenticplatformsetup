@@ -147,6 +147,27 @@ nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit
 <p>Phase 2 remains uncommitted until the ledger rebuild, all Python gates, all</p>
 <p>compiled TypeScript suites, both verifiers, router parity, JSONL validation,</p>
 <p>and `git diff --check` pass together. Phase 3 still requires separate approval.</p>
+<h2>Audit-2 pass (2026-12-05, v0.3.3)</h2>
+<p>Second ponytail audit found what the hardening pass made visible. All items</p>
+<p>addressed; CHANGELOG `[0.3.3]` has the detail, `logs/builds/2026-12-05-audit2/`</p>
+<p>the evidence.</p>
+<p>1. **One ledger lock mechanism, no seq cache** — the `flock` fast path and the</p>
+<p>   per-process `_LAST_SEQ` cache are gone; the `&lt;path&gt;.lock` sentinel is the</p>
+<p>   only lock, so a Python writer and a TS writer exclude each other. Every</p>
+<p>   append re-reads the last seq under the lock. Pinned by a cross-process gate</p>
+<p>   (2 processes, 10 events, gapless).</p>
+<p>2. **Script-loop chain wired** — `detect_script` had zero callers and nothing</p>
+<p>   wrote `loop_signal`, so `loop_detect` always returned null. `run_script`</p>
+<p>   now times the child (`duration_s`) and persists the signal through</p>
+<p>   `loop_detector.persist_signal`.</p>
+<p>3. **MCP client timeout** (30 s default, both runtimes) — a wedged but</p>
+<p>   initialized server no longer hangs the session forever.</p>
+<p>4. **Smaller fixes** — `UnknownTool` (-32602) vs an internal `KeyError`</p>
+<p>   (-32603); the web UI answers 500 instead of dropping the socket; the memory</p>
+<p>   cap comment says &quot;result-bounded, not scan-bounded&quot;; `constraints_shim` uses</p>
+<p>   the shared loader (the tenth spec-loader copy is deleted); the `wa`</p>
+<p>   docstring no longer promises a `replay` subcommand.</p>
+<p>New: `.agent/tools/loop_signal_gates_test.py` (6 tests) + a TS timeout test.</p>
 <h2>Hardening pass (2026-12-05)</h2>
 <p>Ponytail audit found 15 issues; all addressed (CHANGELOG `[Unreleased]` has the</p>
 <p>full list). Highlights, in risk order:</p>

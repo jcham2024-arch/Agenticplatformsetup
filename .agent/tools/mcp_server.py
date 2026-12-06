@@ -96,6 +96,14 @@ TOOLS = [
 ]
 
 
+class UnknownTool(KeyError):
+    """Bad input: the tool name is not one of the four (JSON-RPC -32602).
+
+    A KeyError raised inside a tool falls through to the broad -32603 catch
+    instead — a router-config fault must not read as 'unknown tool'.
+    """
+
+
 def _dispatch_tool(name: str, args: dict) -> Any:
     if name == "route_decision":
         return tool_route_decision(str(args.get("task_description", "")))
@@ -109,7 +117,7 @@ def _dispatch_tool(name: str, args: dict) -> Any:
         if not isinstance(limit, int) or isinstance(limit, bool):
             raise ValueError("limit must be a positive integer")
         return tool_ledger_read(str(args.get("run_id", "")), limit)
-    raise KeyError(name)
+    raise UnknownTool(name)
 
 
 def _result(msg_id: Any, payload: Any) -> str:
@@ -142,7 +150,7 @@ def handle(msg: dict) -> str | None:
         try:
             value = _dispatch_tool(str(params.get("name", "")),
                                    dict(params.get("arguments") or {}))
-        except KeyError:
+        except UnknownTool:
             return _error(msg_id, -32602, f"unknown tool: {params.get('name')}")
         except (TypeError, ValueError) as exc:
             return _error(msg_id, -32602, str(exc))

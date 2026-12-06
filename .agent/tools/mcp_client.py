@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import _import
 import json
+import select
 import subprocess
 import sys
 from pathlib import Path
@@ -18,14 +19,20 @@ DEFAULT_CONFIG = HERE.parent / "config" / "mcp.json"
 PROTOCOL_VERSION = "2026-07-28"
 
 
+def _version() -> str:
+    vf = HERE.parent / "VERSION"
+    return vf.read_text(encoding="utf-8").strip() if vf.is_file() else "unknown"
+
+
 class McpClient:
     """Initialize-aware MCP stdio client."""
 
-    def __init__(self, command: list[str]) -> None:
+    def __init__(self, command: list[str], request_timeout_s: float = 30.0) -> None:
         self._proc = subprocess.Popen(
             command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, text=True)
         self._next_id = 0
+        self._request_timeout_s = request_timeout_s
         self._initialized = False
 
     def __enter__(self) -> "McpClient":
@@ -44,6 +51,13 @@ class McpClient:
             request["params"] = params
         self._proc.stdin.write(json.dumps(request) + "\n")
         self._proc.stdin.flush()
+        # A wedged server must not hang the session forever (audit 2,
+        # finding 6): the HTTP transport already timed out via urlopen.
+        ready, _, _ = select.select([self._proc.stdout], [], [],
+                                    self._request_timeout_s)
+        if not ready:
+            raise RuntimeError(
+                f"MCP request timed out after {self._request_timeout_s}s")
         line = self._proc.stdout.readline()
         if not line:
             raise RuntimeError(f"MCP server closed before {method}")
@@ -58,7 +72,7 @@ class McpClient:
         result = self._request("initialize", {
             "protocolVersion": PROTOCOL_VERSION,
             "capabilities": {},
-            "clientInfo": {"name": "workspacealpha", "version": "0.3.0"},
+            "clientInfo": {"name": "workspacealpha", "version": _version()},
         })
         if result.get("protocolVersion") != PROTOCOL_VERSION:
             raise RuntimeError("unsupported MCP protocol version")

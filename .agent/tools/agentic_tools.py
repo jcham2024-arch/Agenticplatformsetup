@@ -3,11 +3,10 @@
 Scripts written by the model import `call` from here. Every call dispatches
 through the executor (permission preset checked first); only the script's
 return value ever reaches the model (Anthropic code-execution pattern).
-
-The offline boundary for non-full-access presets is layered: the AST gate
-(imports + dynamic-import/eval calls, best-effort) and the stripped child
-env. Neither is a sandbox; the operator's preset and the host OS remain the
-real boundary. The timeout is the only resource guard.
+The offline boundary is the best-effort AST gate plus the stripped child env
+— not a sandbox; the preset and host OS remain the real boundary, and the
+timeout is the only resource guard (no memory cap: RLIMIT_AS aborted children
+on Android). shortcut: no rlimit, upgrade when a real consumer needs it.
 """
 
 from __future__ import annotations
@@ -18,11 +17,13 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
+HERE = Path(__file__).resolve().parent
 _e = _import.load_module(
-    "executor", Path(__file__).resolve().parents[1] / "core" / "executor.py")
+    "executor", HERE.parent / "core" / "executor.py")
 
 Preset = _e._p.PermissionPreset
 ToolCall = _e._p.ToolCall
@@ -144,10 +145,12 @@ def run_script(source: str, preset: str, run_id: str, workspace_root: str,
     # own run context file; preset enforcement happens in THIS process through
     # the context the executor also reads.
     ctx_path = _write_run_context(run_id, preset, workspace_root)
+    started_at = time.monotonic()
     result = _run_child(source, run_id, resolved, workspace_root, timeout_s, ctx_path)
+    duration_s = round(time.monotonic() - started_at, 3)
 
     payload: dict[str, Any] = {"exit_code": 0 if result.get("ok") else 1,
-                               "duration_result": result.get("ok", False)}
+                               "duration_s": duration_s}
     if result.get("ok"):
         payload["result"] = result["result"]
         _e.append_event({"schema_version": 1, "run_id": run_id,
@@ -157,6 +160,13 @@ def run_script(source: str, preset: str, run_id: str, workspace_root: str,
         payload["reason"] = result.get("reason")
         _e.append_event({"schema_version": 1, "run_id": run_id,
                          "type": "script_failed", "payload": payload})
+
+    # Close the NEXT-001 loop: the detector consumes this run's lifecycle
+    # events and, when it fires, the signal is journaled for loop_detect.
+    detector = _import.load_module("loop_detector", HERE / "loop_detector.py")
+    detector.persist_signal(run_id,
+                            detector.load_script_events(run_id, _e.LEDGER),
+                            _e.append_event)
     return result
 
 

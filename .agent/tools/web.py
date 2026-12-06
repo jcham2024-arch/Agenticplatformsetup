@@ -9,6 +9,7 @@ import argparse
 import html
 import json
 import os
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -134,6 +135,14 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self) -> None:  # noqa: N802 (http.server API)
+        try:
+            self._route_get()
+        except Exception:  # a handler fault answers 500, not a dead socket
+            import traceback
+            traceback.print_exc(file=sys.stderr)
+            self.send_error(500, "internal error")
+
+    def _route_get(self) -> None:
         path = self.path.rstrip("/") or "/"
         if path == "/":
             self._send(page_index())

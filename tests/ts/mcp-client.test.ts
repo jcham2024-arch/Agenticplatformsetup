@@ -49,6 +49,18 @@ test("initialize-aware client calls tools", async () => {
   }
 });
 
+test("a wedged server times out instead of hanging the session", async () => {
+  const client = new McpClient(
+    ["python3", "-c", "import time; time.sleep(30)"], 150);
+  try {
+    await assert.rejects(
+      () => client.listTools(),
+      /timed out/);
+  } finally {
+    await client.close();
+  }
+});
+
 test("routeWithMcp adds typed tool metadata", () => {
   const tools: McpTool[] = [{
     name: "weather_lookup",

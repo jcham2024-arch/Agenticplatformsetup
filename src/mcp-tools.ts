@@ -14,7 +14,8 @@ const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const MEMORY_ROOT = join(ROOT, ".agent", "memory");
 const LEDGER = join(ROOT, ".agent", "ledger", "events.jsonl");
 
-// Response stays bounded as a tier grows; parity with .agent/tools/memory.py.
+// Result-bounded (not scan-bounded): the cap limits the returned list; with a
+// rare needle a big tier is still fully scanned. Parity: .agent/tools/memory.py.
 const MAX_ENTRIES = 50;
 const MAX_ENTRY_CHARS = 10000;
 

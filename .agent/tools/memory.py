@@ -11,8 +11,8 @@ from typing import Any
 
 TIERS = ("working", "episodic", "semantic")
 MEMORY_ROOT = Path(__file__).resolve().parents[1] / "memory"
-# Response stays bounded as a tier grows (MCP clients get the whole result).
-# Constants are parity-matched in src/mcp-tools.ts.
+# Result-bounded (not scan-bounded): the cap limits the returned list; with a
+# rare needle a big tier is still fully scanned. Parity: src/mcp-tools.ts.
 MAX_ENTRIES = 50
 MAX_ENTRY_CHARS = 10_000
 

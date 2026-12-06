@@ -104,13 +104,15 @@ SCRIPT_RUNTIME_WARNING_S = 25.0
 def detect_script(events: list[dict]) -> list[Signal]:
     """Script-loop surface (NEXT-001 Phase 4): one execute_script call replaces
     N tool calls, so the classic per-turn signals cannot see inside. Instead:
-    runtime threshold, repeated identical errors, and no-progress repeats."""
+    runtime threshold, repeated identical errors, and no-progress repeats.
+    Duration is read from the terminal events (run_script journals it after
+    the child returns — the started event cannot know it yet)."""
     signals: list[Signal] = []
-    starts = [e for e in events if e.get("type") == "script_started"]
+    started = [e for e in events if e.get("type") == "script_started"]
     completed = any(e.get("type") == "script_completed" for e in events)
     fails = [e for e in events if e.get("type") == "script_failed"]
-    for start in starts:
-        payload = start.get("payload") or {}
+    for ev in (started + fails):
+        payload = ev.get("payload") or {}
         try:
             runtime = float(payload.get("duration_s", 0))
         except (TypeError, ValueError):
@@ -127,3 +129,38 @@ def detect_script(events: list[dict]) -> list[Signal]:
         signals.append(Signal("halt", "repetition",
                               f"{len(fails)} failed scripts with no completion"))
     return signals
+
+
+def load_script_events(run_id: str, ledger_path) -> list[dict]:
+    """A run's script lifecycle events from the ledger (best effort)."""
+    import json
+    from pathlib import Path
+
+    events: list[dict] = []
+    if not Path(ledger_path).is_file():
+        return events
+    for line in Path(ledger_path).read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if event.get("run_id") == run_id and event.get("type") in (
+                "script_started", "script_completed", "script_failed"):
+            events.append(event)
+    return events
+
+
+def persist_signal(run_id: str, events: list[dict], append) -> dict | None:
+    """Journal a loop_signal for ``run_id`` when ``events`` trip detect_script.
+
+    The caller supplies the ledger appender so the detector stays free of
+    storage concerns; run_script wires this after each terminal event.
+    Returns the appended event, or None when no signal fired.
+    """
+    signals = detect_script(events)
+    if not signals:
+        return None
+    return append({"schema_version": 1, "run_id": run_id, "type": "loop_signal",
+                   "payload": {"signals": [vars(s) for s in signals]}})

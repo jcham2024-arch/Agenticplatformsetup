@@ -5,10 +5,11 @@ writes hook events, and the replay/Web UI read them back. It lives in its own
 module so the ledger path is decided by the caller and the seq counter stays
 consistent across writers.
 
-Seq is a monotonic counter per file (specs/03). The last seq is cached per
-path so an append does not re-read the whole ledger; an exclusive file lock
-makes the read-modify-write atomic, so concurrent writers cannot duplicate or
-skip a seq.
+Seq is a monotonic counter per file (specs/03). Every append re-reads the last
+seq under the lock — no per-process cache, which went stale the moment
+cross-process appends became real. The lock is a ``<path>.lock`` sentinel:
+the one mechanism shared by both runtimes (a flock-locked Python writer and a
+lockfile-guarded TS writer would not exclude each other).
 """
 
 from __future__ import annotations
@@ -19,11 +20,9 @@ import time
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from fcntl import LOCK_EX, LOCK_UN, flock
 from pathlib import Path
 from typing import Any, Iterator
 
-_LAST_SEQ: dict[str, int] = {}
 LOCK_TIMEOUT_S = 5.0
 
 
@@ -76,27 +75,17 @@ def read_last_seq(path: Path) -> int:
 def journal_lock(path: Path) -> Iterator[None]:
     """Hold an exclusive lock on the journal file for the append.
 
-    flock where the filesystem supports it; otherwise (Android FUSE, errno 38)
-    a ``<path>.lock`` sentinel file — same mutual exclusion, no silent race.
+    The ``<path>.lock`` sentinel is the ONE mechanism, shared with
+    src/ledger.ts (O_EXCL acquire, 5 s stale timeout, loud failure) —
+    cross-runtime writers must exclude each other too.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    handle = path.open("a", encoding="utf-8")
-    lockfile_fd: int | None = None
+    fd = _acquire_lockfile(path)
     try:
-        try:
-            flock(handle.fileno(), LOCK_EX)
-        except OSError:
-            lockfile_fd = _acquire_lockfile(path)
         yield
     finally:
-        if lockfile_fd is not None:
-            os.close(lockfile_fd)
-            path.parent.joinpath(path.name + ".lock").unlink(missing_ok=True)
-        try:
-            flock(handle.fileno(), LOCK_UN)
-        except OSError:
-            pass
-        handle.close()
+        os.close(fd)
+        path.parent.joinpath(path.name + ".lock").unlink(missing_ok=True)
 
 
 def append_event(event: dict[str, Any], path: Path) -> dict[str, Any]:
@@ -105,11 +94,10 @@ def append_event(event: dict[str, Any], path: Path) -> dict[str, Any]:
     Returns the stored event so the caller can journal the outcome it just
     recorded.
     """
-    key = str(path)
     with journal_lock(path):
-        seq = _LAST_SEQ.get(key)
-        if seq is None:
-            seq = read_last_seq(path)
+        # Always read under the lock: a per-process cache went stale the
+        # moment cross-process appends became real (audit 2, finding 1).
+        seq = read_last_seq(path)
         event.setdefault("id", uuid.uuid4().hex)
         event.setdefault("schema_version", 1)
         event["seq"] = seq + 1
@@ -117,5 +105,4 @@ def append_event(event: dict[str, Any], path: Path) -> dict[str, Any]:
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(event) + "\n")
-        _LAST_SEQ[key] = event["seq"]
     return event

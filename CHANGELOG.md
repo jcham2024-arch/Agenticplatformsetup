@@ -6,6 +6,40 @@ EPs/fields/profiles; PATCH otherwise).
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-05
+
+### Fixed (2026-12-05, audit-2 pass — ponytail audit)
+- Ledger write safety, both runtimes: the lockfile sentinel is now the ONE
+  mechanism (the `flock` fast path is gone — a flock-locked Python writer and a
+  lockfile-guarded TS writer did not exclude each other), and the per-process
+  seq cache was deleted: every append re-reads the last seq under the lock, so
+  two processes appending to one ledger keep the chain gapless (pinned by a
+  new cross-process gate).
+- Script-loop detection was a dangling chain: `detect_script` had no callers
+  and nothing ever wrote a `loop_signal`, so the MCP `loop_detect` tool always
+  returned null. `run_script` now times the child (`duration_s`) and persists
+  the signal through `loop_detector.persist_signal`.
+- The MCP client hung forever on an initialized-but-silent server; requests
+  now time out (30 s default, configurable) in both runtimes — Python
+  `select`, TypeScript `Promise.race`.
+- The MCP server reported a tool's internal `KeyError` as "unknown tool";
+  an unknown tool is now `UnknownTool` (-32602) and an internal fault falls to
+  -32603, matching the TypeScript twin.
+- The web UI's request handler crashed the connection on a handler fault; it
+  now answers 500 and keeps serving.
+
+### Changed (2026-12-05, audit-2 pass)
+- `constraints_shim.py` uses the shared `tools/_import.py` loader (the tenth
+  copy of the spec-loader is gone); `wa`'s docstring no longer promises a
+  `replay` subcommand (replay is standalone `tools/replay.py`).
+- The memory-query cap comment now states what it is: result-bounded, not
+  scan-bounded (both runtimes scan the tier to find matches).
+
+### Added (2026-12-05, audit-2 pass)
+- `.agent/tools/loop_signal_gates_test.py` (6 tests: cross-process ledger
+  append, loop_signal persistence, MCP client timeout) and a TypeScript
+  client-timeout test.
+
 ## [0.3.2] - 2026-12-05
 
 ### Fixed (2026-12-05, hardening pass — ponytail audit)

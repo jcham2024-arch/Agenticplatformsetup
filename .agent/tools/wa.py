@@ -1,6 +1,7 @@
 """wa — WorkspaceAlpha CLI dispatcher (stdlib only).
 
-Phase 1 exposes `mcp serve`; later phases add discovery and replay.
+Subcommands: `wa mcp serve|discover|call`. Replay lives in tools/replay.py
+as a standalone script (it is not a `wa` subcommand).
 """
 from __future__ import annotations
 

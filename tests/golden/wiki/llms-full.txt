@@ -500,6 +500,31 @@ Phase 2 remains uncommitted until the ledger rebuild, all Python gates, all
 compiled TypeScript suites, both verifiers, router parity, JSONL validation,
 and `git diff --check` pass together. Phase 3 still requires separate approval.
 
+## Audit-2 pass (2026-12-05, v0.3.3)
+
+Second ponytail audit found what the hardening pass made visible. All items
+addressed; CHANGELOG `[0.3.3]` has the detail, `logs/builds/2026-12-05-audit2/`
+the evidence.
+
+1. **One ledger lock mechanism, no seq cache** — the `flock` fast path and the
+   per-process `_LAST_SEQ` cache are gone; the `<path>.lock` sentinel is the
+   only lock, so a Python writer and a TS writer exclude each other. Every
+   append re-reads the last seq under the lock. Pinned by a cross-process gate
+   (2 processes, 10 events, gapless).
+2. **Script-loop chain wired** — `detect_script` had zero callers and nothing
+   wrote `loop_signal`, so `loop_detect` always returned null. `run_script`
+   now times the child (`duration_s`) and persists the signal through
+   `loop_detector.persist_signal`.
+3. **MCP client timeout** (30 s default, both runtimes) — a wedged but
+   initialized server no longer hangs the session forever.
+4. **Smaller fixes** — `UnknownTool` (-32602) vs an internal `KeyError`
+   (-32603); the web UI answers 500 instead of dropping the socket; the memory
+   cap comment says "result-bounded, not scan-bounded"; `constraints_shim` uses
+   the shared loader (the tenth spec-loader copy is deleted); the `wa`
+   docstring no longer promises a `replay` subcommand.
+
+New: `.agent/tools/loop_signal_gates_test.py` (6 tests) + a TS timeout test.
+
 ## Hardening pass (2026-12-05)
 
 Ponytail audit found 15 issues; all addressed (CHANGELOG `[Unreleased]` has the
