@@ -65,7 +65,7 @@ Python gates 30/30, `verify.py --fixtures` 0 failures, TS verify 0 failures.
 | 4 instruction MDs not attached | resolved-obsolete | ROUTER-EXECUTOR-REVISION, DEFAULT-STATE-PUNCHLIST, APEX-VERIFICATION-HARDENING, PROJECT-FAMILY-ARCHITECTURE — the files exist in no tree or remote; the built router supersedes them. Closing without attaching |
 | Python-twin cross-check of loop fixtures | optional | gate 12 green on both runtimes' constants parity + fixtures; a direct python3 loop_detector.py pass over the same sessions would be belt-and-braces — skipped at wrap-up |
 | `docs/modules/` deep dives | resolved-obsolete | lost in a workspace rewind; README has no `docs/modules` links (verified 2026-12-05) — closed without recreating the files |
-| Extension-event naming | open | `apex.*` / `gemui.*` namespaces remain in `src/shared/types.ts`, `src/export.ts` and the export fixtures. The README now describes them generically. Renaming the namespaces is a wire-format change (MAJOR by this repo's own rules) and needs the user's decision |
+| Extension-event naming | resolved 2026-12-06 | The namespace is vendor-agnostic: `ext.<vendor>.<event>`. The framework owns only the shape (`src/shared/types.ts`), the export downgrade strips any `ext.*` (`src/export.ts`, `isExtensionEvent`), and the vendor segment is the emitting product's choice — a third product needs no framework change. A `no-vendor-brands` verify gate keeps framework code free of vendor names. Released as v0.4.0 (MINOR: no released artifact ever emitted the retired prefixes) |
 
 ## Unresolved Issues
 

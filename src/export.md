@@ -3,7 +3,7 @@
 ## Purpose
 
 Upgrade/downgrade ledger fixtures (WA-COMMERCIAL §5.3; spec 14, gate 14):
-downgrade (paid → open) strips `apex.*`/`gemui.*` events and stays lossless
+downgrade (paid → open) strips `ext.*` extension events and stays lossless
 in the other direction. Blocks release if either direction fails.
 
 ## Design rationale

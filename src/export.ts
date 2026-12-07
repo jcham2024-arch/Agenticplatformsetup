@@ -1,23 +1,27 @@
 /**
  * export.ts — upgrade/downgrade fixtures (WA-COMMERCIAL §5.3; spec 14).
  *
- * Downgrade (paid → open) strips apex.* and gemui.* ledger events and renumbers
+ * Downgrade (paid → open) strips extension events (`ext.*`) and renumbers
  * seq so the chain stays gapless (rebuild contract); open-core events are
  * byte-identical. Upgrade re-adds exactly what downgrade removed — both
  * directions lossless. schema_version is additive-only (never lowered).
+ *
+ * The `ext.` namespace is vendor-agnostic: the emitting product picks its own
+ * segment (ext.<vendor>.<event>); this framework names no vendor.
  *
  * Sidecar: export.md (invariant 8 — file >40 lines).
  */
 import { readFileSync, readdirSync } from "node:fs";
 import type { LedgerEvent } from "./shared/types.js";
 
-export function isPaidEvent(e: LedgerEvent): boolean {
-  return e.type.startsWith("apex.") || e.type.startsWith("gemui.");
+/** Extension event: any `ext.*` type. The framework preserves and ignores it. */
+export function isExtensionEvent(e: LedgerEvent): boolean {
+  return e.type.startsWith("ext.");
 }
 
 /** Paid → open: drop paid events, renumber seq (gapless), schema_version additive-only. */
 export function downgradeFrame(frame: readonly LedgerEvent[], schemaVersion?: number): LedgerEvent[] {
-  const open = frame.filter((e) => !isPaidEvent(e));
+  const open = frame.filter((e) => !isExtensionEvent(e));
   return open.map((e, i) => ({
     ...e,
     seq: i + 1,
@@ -31,7 +35,7 @@ export function upgradeFrame(down: readonly LedgerEvent[], original: readonly Le
   const out: LedgerEvent[] = [];
   let di = 0;
   for (const orig of original) {
-    if (!isPaidEvent(orig)) {
+    if (!isExtensionEvent(orig)) {
       out.push(down[di]);
       di += 1;
     } else {
@@ -54,7 +58,7 @@ export function runExportFixtures(dir: string): { json: string; pass: boolean } 
     const down = downgradeFrame(frame);
     // downgrade check: no paid events, open-core events byte-identical modulo seq/turn
     const downTypes = down.map((e) => e.type);
-    const expectedOpen = frame.filter((e) => !isPaidEvent(e)).map((e) => e.type);
+    const expectedOpen = frame.filter((e) => !isExtensionEvent(e)).map((e) => e.type);
     const roundTrip = upgradeFrame(down, frame);
     const okTypes =
       downTypes.length === expectedOpen.length &&
@@ -62,11 +66,11 @@ export function runExportFixtures(dir: string): { json: string; pass: boolean } 
     const okRoundTrip =
       roundTrip.length === frame.length &&
       roundTrip.every((e, i) =>
-        isPaidEvent(frame[i])
+        isExtensionEvent(frame[i])
           ? JSON.stringify(e) === JSON.stringify(frame[i])
           : e.type === frame[i].type && JSON.stringify(e.payload) === JSON.stringify(frame[i].payload),
       );
-    if (!okTypes || !okRoundTrip || down.some(isPaidEvent)) {
+    if (!okTypes || !okRoundTrip || down.some(isExtensionEvent)) {
       failed.push(data.name ?? f);
     }
   }

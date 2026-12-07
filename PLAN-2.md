@@ -80,8 +80,9 @@ them in place via the edit protocol (diffs/appends).
   implementation (open source) + stub + conformance test (`docs/extension-points.md`,
   spec 14).
 - Paid may not: modify core, fork, require network from open source, require a
-  provider, put paid data in the open ledger schema (namespaced `apex.*`/`gemui.*`
-  only, preserved-then-ignored).
+  provider, put paid data in the open ledger schema (namespaced
+  `ext.<vendor>.<event>` only, preserved-then-ignored; the vendor segment is
+  the emitting product's choice).
 - Open source may not: ship license flags, degrade without paid, depend on paid libs.
 - Data portability: sessions JSONL, ledger JSONL append-only, memory markdown+YAML,
   wiki static HTML (JS optional), `wa export --format=open-source` lossless —

@@ -1,0 +1,21 @@
+{
+  "runs": {
+    "run-2026-11-26-p1-p5": {
+      "events": 5,
+      "types": {
+        "session_start": 1,
+        "tool_result": 1,
+        "error": 1,
+        "turn_end": 1,
+        "session_end": 1
+      }
+    },
+    "wrapup-20261205": {
+      "events": 1,
+      "types": {
+        "mcp_fix": 1
+      }
+    }
+  },
+  "last_seq": 6
+}

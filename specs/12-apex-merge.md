@@ -92,8 +92,9 @@ a directory or tar via file tools — no network, no git.
 The Apex instantiation implements the framework's extension points EP-1…EP-8
 (`docs/extension-points.md`, spec 14) — it never modifies core and never forks.
 Merge-specific rules: paid files live under `.agent/.enterprise/` (excluded from
-open-source scans, never deleted); paid ledger events are namespaced (`apex.*`,
-`gemui.*`) and preserved-then-ignored by open source; `wa export --format=open-
+open-source scans, never deleted); paid ledger events are namespaced
+(`ext.<vendor>.<event>`, vendor-chosen) and preserved-then-ignored by open
+source; `wa export --format=open-
 source` produces a workspace the open-source bootstrap reads with zero loss, and
 the upgrade/downgrade fixtures (WA-COMMERCIAL §5.3) are release gates on BOTH
 sides. `docs/compatibility.md` (P5′) records the framework↔Apex version matrix

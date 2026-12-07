@@ -5,8 +5,9 @@ rule 11). This is the SESSION-state WAL; `logs/diff-log.jsonl` is the FILE-state
 WAL. A file mutation appears in both.
 
 Event types: `session_start`, `user_input`, `route_decision`, `thinking`, `text`,
-`tool_call`, `tool_result`, `error`, `spec_gap`, `turn_end`, `session_end`. Paid
-extensions are namespaced (`apex.*`, `gemui.*`) and preserved-then-ignored here.
+`tool_call`, `tool_result`, `error`, `spec_gap`, `turn_end`, `session_end`.
+Extension events are namespaced (`ext.<vendor>.<event>`, vendor-chosen) and
+preserved-then-ignored here.
 
 Line shape:
 

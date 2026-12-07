@@ -9,8 +9,10 @@ LedgerEvent, AgentDescriptor, Observation, LoopTurn/Finding.
 
 - ADR-0003: zero runtime deps — plain TS interfaces, no Zod; validators are
   hand-rolled where needed.
-- LedgerEventType includes namespaced `apex.*` / `gemui.*` template literals —
-  the compiler enforces the paid-extension rule (spec 13: preserve-then-ignore).
+- LedgerEventType includes the namespaced `ext.${string}` template literal —
+  the compiler enforces the extension rule (spec 13: preserve-then-ignore).
+  The vendor segment is the emitting product's choice; the framework names no
+  vendor, so a new product needs no core change.
 - AgentDescriptor.disallowedTools is the hard-deny surface (spec 09: lives
   outside the callback so it survives a buggy core).
 

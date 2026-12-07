@@ -6,6 +6,30 @@ EPs/fields/profiles; PATCH otherwise).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-06
+
+### Changed (2026-12-06, extension namespace)
+- The ledger extension namespace is now vendor-agnostic: `ext.<vendor>.<event>`
+  (e.g. `ext.apex.merge`, `ext.gemui.render`). The framework owns only the
+  shape — any `ext.*` event is preserved and ignored by the open build, and
+  the export downgrade strips it while renumbering `seq`/`turn`. The vendor
+  segment belongs to the emitting product, so a third product no longer needs
+  a framework change (which used to be a MAJOR bump).
+- `src/export.ts`: `isPaidEvent` → `isExtensionEvent` ("paid" is a commercial
+  framing this framework does not own).
+- `src/shared/types.ts`: `LedgerEventType` now carries `ext.${string}` instead
+  of the two hardcoded vendor prefixes.
+
+### Added (2026-12-06, extension namespace)
+- A `no-vendor-brands` verify gate: framework code (`.agent/**/*.py`,
+  `src/**/*.ts`) must not name a vendor. Fixtures and historical logs may.
+
+### Notes
+- No migration is owed: the retired prefixes were never emitted by a released
+  artifact (the paid side has not shipped) and the tracked ledger contains no
+  extension events.
+- MINOR by `specs/13-memory-ledger.md` ("new event types are MINOR bumps").
+
 ## [0.3.3] - 2026-12-05
 
 ### Fixed (2026-12-05, audit-2 pass — ponytail audit)

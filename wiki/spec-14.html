@@ -24,8 +24,8 @@ nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit
 <p>Paid may NOT: modify open-source core files (a needed core change = new extension</p>
 <p>point = framework MAJOR bump); fork (paid is a set of plugins implementing EPs);</p>
 <p>require network access from open source; require a specific model provider; put</p>
-<p>paid logic in the open ledger schema (namespaced `apex.*`/`gemui.*` events only —</p>
-<p>open source preserves and ignores).</p>
+<p>paid logic in the open ledger schema (namespaced `ext.&lt;vendor&gt;.&lt;event&gt;` events</p>
+<p>only — open source preserves and ignores any `ext.*` type).</p>
 <p>Open source may NOT: ship paid features behind license flags (a feature needing a</p>
 <p>license check lives in the paid repo, full stop); degrade without the paid version;</p>
 <p>depend on non-stdlib/non-MIT libraries.</p>

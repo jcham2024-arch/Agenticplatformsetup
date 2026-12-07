@@ -27,7 +27,7 @@ export type LedgerEventType =
   | "session_start" | "user_input" | "route_decision" | "thinking"
   | "text" | "tool_call" | "tool_result" | "error" | "spec_gap"
   | "turn_end" | "session_end"
-  | `apex.${string}` | `gemui.${string}`;   // namespaced paid extensions
+  | `ext.${string}`;   // extension events: ext.<vendor>.<event> (vendor-chosen)
 
 export interface LedgerEvent {
   schema_version: number;

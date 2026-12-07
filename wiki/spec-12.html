@@ -79,8 +79,9 @@ nav a{display:block;margin:.15rem 0}h1 a,h2 a{text-decoration:none;color:inherit
 <p>The Apex instantiation implements the framework&#x27;s extension points EP-1…EP-8</p>
 <p>(`docs/extension-points.md`, spec 14) — it never modifies core and never forks.</p>
 <p>Merge-specific rules: paid files live under `.agent/.enterprise/` (excluded from</p>
-<p>open-source scans, never deleted); paid ledger events are namespaced (`apex.*`,</p>
-<p>`gemui.*`) and preserved-then-ignored by open source; `wa export --format=open-</p>
+<p>open-source scans, never deleted); paid ledger events are namespaced</p>
+<p>(`ext.&lt;vendor&gt;.&lt;event&gt;`, vendor-chosen) and preserved-then-ignored by open</p>
+<p>source; `wa export --format=open-</p>
 <p>source` produces a workspace the open-source bootstrap reads with zero loss, and</p>
 <p>the upgrade/downgrade fixtures (WA-COMMERCIAL §5.3) are release gates on BOTH</p>
 <p>sides. `docs/compatibility.md` (P5′) records the framework↔Apex version matrix</p>

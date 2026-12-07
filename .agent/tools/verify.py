@@ -101,6 +101,24 @@ def _static_checks() -> list[tuple[str, bool, str]]:
                     leaks.append(f"{p.relative_to(ROOT)}:{i}")
     results.append(("no-paid-leakage", leak_ok, "; ".join(leaks) or "clean"))
 
+    # Vendor brands must not appear in framework code: the extension namespace
+    # is vendor-agnostic (ext.<vendor>.<event>), so the framework names no
+    # vendor. Fixtures, tests-as-data and historical logs may still name them.
+    brand_ok, brands = True, []
+    brand_files = list(AGENT.rglob("*.py"))
+    src_dir = ROOT / "src"
+    if src_dir.is_dir():
+        brand_files += list(src_dir.rglob("*.ts"))
+    for p in sorted(brand_files):
+        rel = str(p.relative_to(ROOT)).replace("\\", "/")
+        for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+            if line.strip().startswith(("#", "//")):
+                continue
+            if any(n in line.lower() for n in (_PAID[0] + ".", _PAID[1] + ".")):
+                brand_ok = False
+                brands.append(f"{rel}:{i}")
+    results.append(("no-vendor-brands", brand_ok, "; ".join(brands) or "clean"))
+
     missing = [n for n in ("bootstrap.py", "core/constitution.md", "registry/agents.json",
                            "ledger/events.jsonl", "memory/episodic/index.json")
                if not (AGENT / n).is_file()]

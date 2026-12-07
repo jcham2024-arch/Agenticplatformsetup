@@ -25,8 +25,8 @@ conformance test.
 Paid may NOT: modify open-source core files (a needed core change = new extension
 point = framework MAJOR bump); fork (paid is a set of plugins implementing EPs);
 require network access from open source; require a specific model provider; put
-paid logic in the open ledger schema (namespaced `apex.*`/`gemui.*` events only —
-open source preserves and ignores).
+paid logic in the open ledger schema (namespaced `ext.<vendor>.<event>` events
+only — open source preserves and ignores any `ext.*` type).
 
 Open source may NOT: ship paid features behind license flags (a feature needing a
 license check lives in the paid repo, full stop); degrade without the paid version;

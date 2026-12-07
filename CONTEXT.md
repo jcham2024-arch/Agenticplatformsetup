@@ -22,7 +22,7 @@ PTC, hooks, replay, Web UI (see §B3)**.
 | Hooks | Complete |
 | Replay | Complete |
 | Web UI | Complete |
-| Release | v0.3.3 (audit-2 pass; CHANGELOG [Unreleased] → tagged) |
+| Release | v0.4.0 (vendor-agnostic extension namespace; CHANGELOG [Unreleased] → tagged) |
 
 ## A. Always loaded (session start, in order)
 

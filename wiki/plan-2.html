@@ -71,8 +71,9 @@ examples/ (3 worked examples, P6-alt)
 <p>  implementation (open source) + stub + conformance test (`docs/extension-points.md`,</p>
 <p>  spec 14).</p>
 <li>Paid may not: modify core, fork, require network from open source, require a</li>
-<p>  provider, put paid data in the open ledger schema (namespaced `apex.*`/`gemui.*`</p>
-<p>  only, preserved-then-ignored).</p>
+<p>  provider, put paid data in the open ledger schema (namespaced</p>
+<p>  `ext.&lt;vendor&gt;.&lt;event&gt;` only, preserved-then-ignored; the vendor segment is</p>
+<p>  the emitting product&#x27;s choice).</p>
 <li>Open source may not: ship license flags, degrade without paid, depend on paid libs.</li>
 <li>Data portability: sessions JSONL, ledger JSONL append-only, memory markdown+YAML,</li>
 <p>  wiki static HTML (JS optional), `wa export --format=open-source` lossless —</p>

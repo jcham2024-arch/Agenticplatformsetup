@@ -1,9 +1,10 @@
 /**
  * export.test.ts — upgrade/downgrade gate 14 (WA-COMMERCIAL §5.3; spec 14).
  *
- * Downgrade (paid → open) strips apex.* and gemui.* events, keeps the open-core
- * events byte-identical, and is lossless in the other direction (upgrade
- * re-adds what downgrade removed).
+ * Downgrade (paid → open) strips extension events (`ext.*`), keeps the
+ * open-core events byte-identical, and is lossless in the other direction
+ * (upgrade re-adds what downgrade removed). The vendor segment inside
+ * `ext.` is chosen by the emitting product; the framework names no vendor.
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -26,21 +27,21 @@ function ev(seq: number, type: string): LedgerEvent {
   };
 }
 
-test("downgrade strips apex.* events and keeps open-core events byte-identical", () => {
-  const frame = [ev(1, "session_start"), ev(2, "apex.merge"), ev(3, "user_input")];
+test("downgrade strips ext.* events and keeps open-core events byte-identical", () => {
+  const frame = [ev(1, "session_start"), ev(2, "ext.apex.merge"), ev(3, "user_input")];
   const out = downgradeFrame(frame);
   assert.deepEqual(out.map((e) => e.type), ["session_start", "user_input"]);
   // seqs renumbered so the ledger stays a gapless chain (rebuild contract)
   assert.deepEqual(out.map((e) => e.seq), [1, 2]);
 });
 
-test("downgrade strips gemui.* too", () => {
-  const frame = [ev(1, "gemui.render"), ev(2, "text")];
+test("downgrade strips any vendor segment under ext.", () => {
+  const frame = [ev(1, "ext.gemui.render"), ev(2, "text")];
   assert.deepEqual(downgradeFrame(frame).map((e) => e.type), ["text"]);
 });
 
 test("upgrade is lossless: re-adds exactly what downgrade removed", () => {
-  const frame = [ev(1, "session_start"), ev(2, "apex.merge"), ev(3, "user_input")];
+  const frame = [ev(1, "session_start"), ev(2, "ext.apex.merge"), ev(3, "user_input")];
   const down = downgradeFrame(frame);
   const up = upgradeFrame(down, frame);
   assert.equal(up.length, frame.length);
@@ -48,10 +49,10 @@ test("upgrade is lossless: re-adds exactly what downgrade removed", () => {
   assert.deepEqual(up.map((e) => e.type), frame.map((e) => e.type));
   // open-core events keep payload identity (seq/turn renumbered by downgrade)
   for (const [i, orig] of frame.entries()) {
-    if (orig.type.startsWith("apex.") || orig.type.startsWith("gemui.")) continue;
+    if (orig.type.startsWith("ext.")) continue;
     assert.equal(JSON.stringify(up[i].payload), JSON.stringify(orig.payload), orig.type);
   }
-  assert.ok(up.some((e) => e.type === "apex.merge"));
+  assert.ok(up.some((e) => e.type === "ext.apex.merge"));
 });
 
 test("schema_version is additive-only: downgrade never lowers it", () => {
