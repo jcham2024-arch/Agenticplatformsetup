@@ -8,6 +8,9 @@ MCP CLI dispatch for `serve`, `discover`, and `call`. The Python twin is
 ## Contract
 
 - `serve --transport stdio` starts the MCP server and keeps stdin open.
+- `serve` does not call `process.exit`; `serveMcpStdio`'s stdin `close`
+  listener owns `process.exit(0)` when stdin closes. The CLI returns
+  `undefined` for this case so the dispatcher skips its own exit call.
 - `discover --server <name>` lists configured server tools.
 - `call --server <name> --tool <name> --args <json>` calls one tool.
 - Calls record server, tool, and result in the ledger; arguments are excluded.

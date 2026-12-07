@@ -48,6 +48,38 @@ class TestPermissionsScoping(unittest.TestCase):
         self.assertIsNone(resolve(self.root, "/etc/passwd"))
         self.assertIsNotNone(resolve(self.root, "inside.txt"))
 
+    def test_resolve_inside_rejects_symlink_escapes(self):
+        resolve = self.perms.resolve_inside
+        outside = Path(self.tmp.name).parent / "outside-dir"
+        outside.mkdir(exist_ok=True)
+        link = Path(self.root, "dir")
+        try:
+            link.symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("filesystem does not support symlinks here")
+        # A symlinked directory plus a nonexistent child must not read as
+        # inside the workspace.
+        self.assertIsNone(resolve(self.root, "dir/missing_dir/file.txt"))
+        # A dangling link resolves to its target, which is outside.
+        dangling = Path(self.root, "dangling")
+        try:
+            dangling.symlink_to(Path(self.tmp.name).parent / "not-there.txt")
+        except (OSError, NotImplementedError):
+            return
+        self.assertIsNone(resolve(self.root, "dangling"))
+        # A link that stays inside is allowed.
+        inside = Path(self.root, "inside.txt")
+        inside.write_text("x", encoding="utf-8")
+        link_in = Path(self.root, "link.txt")
+        try:
+            link_in.symlink_to(inside)
+        except (OSError, NotImplementedError):
+            return
+        self.assertIsNotNone(resolve(self.root, "link.txt"))
+        # `..` applies to the resolved location, so a symlinked directory
+        # cannot be used to step outside.
+        self.assertIsNone(resolve(self.root, "dir/../escape.txt"))
+
     def test_read_only_denies_read_outside_workspace(self):
         call = self.perms.ToolCall(tool="read_file", args={"path": "/etc/passwd"})
         d = self.perms.check_permission(call, self.perms.PermissionPreset.READ_ONLY,

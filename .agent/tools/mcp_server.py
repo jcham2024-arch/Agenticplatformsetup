@@ -1,8 +1,8 @@
 """MCP stdio server (APS-FEATURES-001 Phase 1) — stdlib only.
 
-Protocol 2026-07-28. Wire = newline-delimited JSON-RPC 2.0 over
-stdin/stdout; diagnostics go to stderr. Tools are thin adapters over
-the existing Python runtime.
+Protocol 2026-07-28: newline-delimited JSON-RPC 2.0 over stdin/stdout.
+Request-shape rules: jsonrpc must be "2.0", a message without an id is a
+notification, "id": null is invalid, params/arguments must be objects.
 """
 from __future__ import annotations
 
@@ -30,9 +30,7 @@ def tool_route_decision(task_description: str) -> dict[str, Any]:
 
 def tool_loop_detect(session_id: str) -> dict[str, Any] | None:
     """Return a persisted signal for a session, or null when none exists."""
-    if not session_id:
-        return None
-    if not LEDGER.is_file():
+    if not session_id or not LEDGER.is_file():
         return None
     events = []
     for line in LEDGER.read_text(encoding="utf-8").splitlines():
@@ -97,26 +95,34 @@ TOOLS = [
 
 
 class UnknownTool(KeyError):
-    """Bad input: the tool name is not one of the four (JSON-RPC -32602).
+    """Unknown tool name (JSON-RPC -32602). A KeyError raised *inside* a tool
+    falls through to the broad -32603 catch instead."""
 
-    A KeyError raised inside a tool falls through to the broad -32603 catch
-    instead — a router-config fault must not read as 'unknown tool'.
-    """
+
+def _required_string(args: dict, name: str) -> str:
+    """Required string field; raises ValueError (-> -32602) when missing."""
+    value = args.get(name)
+    if not isinstance(value, str) or not value:
+        raise ValueError(f"{name} must be a non-empty string")
+    return value
 
 
 def _dispatch_tool(name: str, args: dict) -> Any:
     if name == "route_decision":
-        return tool_route_decision(str(args.get("task_description", "")))
+        return tool_route_decision(_required_string(args, "task_description"))
     if name == "loop_detect":
-        return tool_loop_detect(str(args.get("session_id", "")))
+        return tool_loop_detect(_required_string(args, "session_id"))
     if name == "memory_query":
-        return tool_memory_query(str(args.get("tier", "")),
-                                 str(args.get("query", "")))
+        tier = _required_string(args, "tier")
+        query = args.get("query")
+        if not isinstance(query, str):
+            raise ValueError("query must be a string")
+        return tool_memory_query(tier, query)
     if name == "ledger_read":
         limit = args.get("limit", 10)
         if not isinstance(limit, int) or isinstance(limit, bool):
             raise ValueError("limit must be a positive integer")
-        return tool_ledger_read(str(args.get("run_id", "")), limit)
+        return tool_ledger_read(_required_string(args, "run_id"), limit)
     raise UnknownTool(name)
 
 
@@ -131,11 +137,19 @@ def _error(msg_id: Any, code: int, message: str) -> str:
 
 def handle(msg: dict) -> str | None:
     """Handle one JSON-RPC message; None for notifications."""
+    if msg is None or not isinstance(msg, dict):
+        return _error(None, -32600, "invalid request")
+    if msg.get("jsonrpc") != "2.0":
+        return _error(msg.get("id"), -32600, "invalid request")
     method = str(msg.get("method", ""))
+    if "id" not in msg:
+        return None  # a notification carries no id
     msg_id = msg.get("id")
-    params = msg.get("params") or {}
     if msg_id is None:
-        return None
+        return _error(None, -32600, "invalid request")
+    params = msg.get("params") or {}
+    if not isinstance(params, dict):
+        return _error(msg_id, -32602, "params must be an object")
     if method == "initialize":
         return _result(msg_id, {
             "protocolVersion": PROTOCOL_VERSION,
@@ -148,8 +162,10 @@ def handle(msg: dict) -> str | None:
         return _result(msg_id, {"tools": TOOLS})
     if method == "tools/call":
         try:
-            value = _dispatch_tool(str(params.get("name", "")),
-                                   dict(params.get("arguments") or {}))
+            args = params.get("arguments") or {}
+            if not isinstance(args, dict):
+                return _error(msg_id, -32602, "arguments must be an object")
+            value = _dispatch_tool(str(params.get("name", "")), dict(args))
         except UnknownTool:
             return _error(msg_id, -32602, f"unknown tool: {params.get('name')}")
         except (TypeError, ValueError) as exc:
@@ -170,7 +186,7 @@ def main() -> int:
             sys.stdout.write(_error(None, -32700, f"parse error: {exc}") + "\n")
             sys.stdout.flush()
             continue
-        out = handle(msg if isinstance(msg, dict) else {})
+        out = handle(msg)  # handle() rejects non-object messages itself
         if out is not None:
             sys.stdout.write(out + "\n")
             sys.stdout.flush()

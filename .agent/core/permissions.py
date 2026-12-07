@@ -63,16 +63,16 @@ class ToolCall:
 def resolve_inside(workspace_root: str, candidate: str) -> str | None:
     """Resolve ``candidate`` against the workspace; None when it escapes.
 
-    Symlinks are resolved before the check. A target that does not exist yet
-    is checked through its nearest existing parent, so a new file inside the
-    workspace passes and one outside fails.
+    os.path.realpath is non-strict: it resolves symlinks component by
+    component and returns the resolved path even when the final target does
+    not exist yet. A link inside the workspace pointing outside therefore
+    resolves outside and is rejected — including a dangling link (whose
+    target does not exist yet). `..` applies to the resolved location, so a
+    symlinked directory cannot be used to step outside the workspace.
     """
     real_root = os.path.realpath(workspace_root)
-    abs_path = os.path.abspath(os.path.join(real_root, candidate))
+    abs_path = os.path.join(real_root, candidate)
     real_path = os.path.realpath(abs_path)
-    if not os.path.exists(abs_path):
-        parent = os.path.realpath(os.path.dirname(abs_path))
-        real_path = os.path.join(parent, os.path.basename(abs_path))
     try:
         inside = os.path.commonpath([real_path, real_root]) == real_root
     except ValueError:

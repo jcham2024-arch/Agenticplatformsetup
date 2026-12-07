@@ -8,6 +8,7 @@ server's -32603 path. Each test states the regression it pins.
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -40,6 +41,36 @@ class TestLedgerLock(unittest.TestCase):
             second = ledger.append_event({"run_id": "t", "type": "b"}, path)
             self.assertEqual([first["seq"], second["seq"]], [1, 2])
             self.assertFalse((Path(tmp) / "events.jsonl.lock").exists())
+    def test_line_without_numeric_seq_does_not_reset_the_chain(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "events.jsonl"
+            ledger.append_event({"run_id": "t", "type": "a"}, path)
+            with path.open("a", encoding="utf-8") as handle:
+                handle.write('{"type":"no-seq"}\n')
+            ledger.append_event({"run_id": "t", "type": "b"}, path)
+            lines = [json.loads(line) for line in
+                     path.read_text(encoding="utf-8").splitlines() if line.strip()]
+            self.assertEqual(lines[-1]["seq"], 2)
+
+    def test_unterminated_final_line_refuses_the_append(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "events.jsonl"
+            ledger.append_event({"run_id": "t", "type": "a"}, path)
+            with path.open("a", encoding="utf-8") as handle:
+                handle.write('{"partial":')
+            with self.assertRaises(RuntimeError):
+                ledger.append_event({"run_id": "t", "type": "b"}, path)
+
+    def test_a_live_lock_is_not_broken_but_a_dead_owner_is(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "events.jsonl"
+            lock = Path(tmp) / "events.jsonl.lock"
+            lock.write_text("999999 deadbeef", encoding="utf-8")
+            ledger.append_event({"run_id": "t", "type": "a"}, path)
+            self.assertFalse(lock.exists())
+            lock.write_text(f"{os.getpid()} liveowner", encoding="utf-8")
+            with self.assertRaises(RuntimeError):
+                ledger.append_event({"run_id": "t", "type": "b"}, path)
 
 
 class TestProtectedPaths(unittest.TestCase):
@@ -156,7 +187,8 @@ class TestMcpServerFaults(unittest.TestCase):
         try:
             resp = json.loads(mcp_server.handle({
                 "jsonrpc": "2.0", "id": 1, "method": "tools/call",
-                "params": {"name": "memory_query", "arguments": {"tier": "working"}},
+                "params": {"name": "memory_query",
+                           "arguments": {"tier": "working", "query": ""}},
             }))
         finally:
             mcp_server.tool_memory_query = original

@@ -66,6 +66,56 @@ test("a symlink pointing outside the workspace is rejected", () => {
   assert.equal(resolveInside(ws, "link.txt"), null);
 });
 
+test("a symlink to a directory plus a nonexistent child is rejected", () => {
+  // Regression: realpathSync throws on the missing component, so the
+  // one-level parent fallback left the path looking inside the workspace.
+  const ws = tmpWorkspace();
+  const outside = tmpWorkspace();
+  try {
+    symlinkSync(outside, path.join(ws, "dir"));
+  } catch {
+    return; // filesystem does not support symlinks here
+  }
+  assert.equal(resolveInside(ws, path.join("dir", "missing_dir", "file.txt")), null);
+});
+
+test("a dangling symlink pointing outside is rejected", () => {
+  // Regression: the check saw the link path (inside) while the write would
+  // land on the link target (outside).
+  const ws = tmpWorkspace();
+  const outside = tmpWorkspace();
+  try {
+    symlinkSync(path.join(outside, "not-there.txt"), path.join(ws, "dangling"));
+  } catch {
+    return;
+  }
+  assert.equal(resolveInside(ws, "dangling"), null);
+});
+
+test("a symlink pointing inside the workspace is allowed", () => {
+  const ws = tmpWorkspace();
+  writeFileSync(path.join(ws, "inside.md"), "ok");
+  try {
+    symlinkSync(path.join(ws, "inside.md"), path.join(ws, "link.md"));
+  } catch {
+    return;
+  }
+  assert.equal(resolveInside(ws, "link.md"), path.join(realpathSync(ws), "inside.md"));
+});
+
+test("a parent step through a symlinked directory cannot escape", () => {
+  const ws = tmpWorkspace();
+  const outside = tmpWorkspace();
+  try {
+    symlinkSync(outside, path.join(ws, "dir"));
+  } catch {
+    return;
+  }
+  // Raw string, not path.join: path.join would collapse ".." lexically
+  // before the resolver ever sees it.
+  assert.equal(resolveInside(ws, "dir/../escape.md"), null);
+});
+
 test("hydrator skips a target that escapes the workspace", () => {
   const ws = tmpWorkspace();
   writeFileSync(path.join(ws, "inside.md"), "ok");

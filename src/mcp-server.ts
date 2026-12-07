@@ -24,10 +24,24 @@ function error(id: unknown, code: number, message: string): string {
 }
 
 export function handleMcpMessage(msg: Record<string, unknown>): string | null {
-  const method = String(msg.method ?? "");
-  const id = msg.id;
-  if (id === undefined || id === null) return null;
-  const params = (msg.params ?? {}) as Record<string, unknown>;
+  if (msg === null || typeof msg !== "object" || Array.isArray(msg)) {
+    return error(null, -32600, "invalid request");
+  }
+  const record = msg as Record<string, unknown>;
+  if (record.jsonrpc !== "2.0") {
+    return error(record.id ?? null, -32600, "invalid request");
+  }
+  const method = String(record.method ?? "");
+  const id = record.id;
+  // A notification has no id at all; "id": null is an invalid request.
+  if (!("id" in record)) return null;
+  if (id === null || id === undefined) {
+    return error(null, -32600, "invalid request");
+  }
+  const params = (record.params ?? {}) as Record<string, unknown>;
+  if (params === null || typeof params !== "object" || Array.isArray(params)) {
+    return error(id, -32602, "params must be an object");
+  }
   if (method === "initialize") {
     return result(id, {
       protocolVersion: MCP_PROTOCOL_VERSION,
@@ -39,8 +53,11 @@ export function handleMcpMessage(msg: Record<string, unknown>): string | null {
   if (method === "tools/list") return result(id, { tools: listMcpTools() });
   if (method === "tools/call") {
     try {
-      const value = dispatch(String(params.name ?? ""),
-        (params.arguments ?? {}) as Record<string, unknown>);
+      const args = (params.arguments ?? {}) as Record<string, unknown>;
+      if (args === null || typeof args !== "object" || Array.isArray(args)) {
+        return error(id, -32602, "arguments must be an object");
+      }
+      const value = dispatch(String(params.name ?? ""), args);
       return result(id, { content: [{ type: "text", text: JSON.stringify(value) }] });
     } catch (exc) {
       const message = exc instanceof Error ? exc.message : String(exc);

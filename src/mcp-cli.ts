@@ -23,7 +23,7 @@ function recordCall(server: string, tool: string, result: string): void {
   });
 }
 
-export async function runMcpCmd(args: string[]): Promise<number> {
+export async function runMcpCmd(args: string[]): Promise<number | undefined> {
   const action = args[0];
   if (action === "serve") {
     const transport = option(args, "--transport") ?? "stdio";
@@ -31,8 +31,10 @@ export async function runMcpCmd(args: string[]): Promise<number> {
       console.error(`error: unsupported MCP transport: ${transport}`);
       return 2;
     }
+    // serveMcpStdio's stdin close listener owns process.exit; returning
+    // undefined lets cli.ts skip process.exit so stdin can still be read.
     serveMcpStdio();
-    return 0;
+    return undefined;
   }
   const serverName = option(args, "--server");
   if (!serverName) {
@@ -49,7 +51,6 @@ export async function runMcpCmd(args: string[]): Promise<number> {
   try {
     if (action === "discover") {
       for (const tool of await client.listTools()) {
-        tool._server = serverName;
         console.log(tool.name);
       }
       return 0;

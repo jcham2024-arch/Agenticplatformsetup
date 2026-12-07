@@ -116,10 +116,19 @@ export function memoryQuery(
   return entries;
 }
 
+/** Required string field; throws McpInputError (-32602) when missing. */
+function requiredString(args: Record<string, unknown>, name: string): string {
+  const value = args[name];
+  if (typeof value !== "string" || value === "") {
+    throw new McpInputError(`${name} must be a non-empty string`);
+  }
+  return value;
+}
+
 /** Adapter table: tool name -> implementation over the framework runtime. */
 export function dispatch(name: string, args: Record<string, unknown>): unknown {
   if (name === "route_decision") {
-    const decision = route(String(args.task_description ?? ""));
+    const decision = route(requiredString(args, "task_description"));
     return {
       tier: decision.tier, rule_id: decision.ruleId, route: decision.route,
       confidence: Math.round(decision.confidence * 1000) / 1000,
@@ -128,7 +137,7 @@ export function dispatch(name: string, args: Record<string, unknown>): unknown {
     };
   }
   if (name === "loop_detect") {
-    const session = String(args.session_id ?? "");
+    const session = requiredString(args, "session_id");
     const events = ledgerEvents().filter((event) =>
       event.run_id === session && event.type === "loop_signal");
     if (!events.length) return null;
@@ -137,14 +146,20 @@ export function dispatch(name: string, args: Record<string, unknown>): unknown {
       ? payload : null;
   }
   if (name === "memory_query") {
-    return memoryQuery(String(args.tier ?? ""), String(args.query ?? ""));
+    const tier = requiredString(args, "tier");
+    const query = args.query;
+    if (typeof query !== "string") {
+      throw new McpInputError("query must be a string");
+    }
+    return memoryQuery(tier, query);
   }
   if (name === "ledger_read") {
     const rawLimit = args.limit ?? 10;
     if (typeof rawLimit !== "number" || !Number.isInteger(rawLimit) || rawLimit <= 0) {
       throw new McpInputError("limit must be a positive integer");
     }
-    const found = ledgerEvents().filter((event) => event.run_id === String(args.run_id ?? ""));
+    const found = ledgerEvents().filter((event) =>
+      event.run_id === requiredString(args, "run_id"));
     return found.slice(-rawLimit);
   }
   throw new McpInputError(`unknown tool: ${name}`);

@@ -56,6 +56,50 @@ test("memory_query rejects an unknown tier", () => {
   assert.equal(response.error?.code, -32602);
 });
 
+test("a missing required tool argument is invalid params, not a coerced empty string", () => {
+  const response = JSON.parse(handleMcpMessage({
+    jsonrpc: "2.0", id: 6, method: "tools/call",
+    params: { name: "route_decision", arguments: {} },
+  }) ?? "{}") as { error?: { code: number } };
+  assert.equal(response.error?.code, -32602);
+});
+
+test("a non-object message is an invalid request", () => {
+  const response = JSON.parse(handleMcpMessage(null as never) ?? "{}") as {
+    error?: { code: number };
+  };
+  assert.equal(response.error?.code, -32600);
+});
+
+test("a wrong or missing jsonrpc version is an invalid request", () => {
+  for (const msg of [{ id: 7, method: "ping" }, { jsonrpc: "1.0", id: 8, method: "ping" }]) {
+    const response = JSON.parse(handleMcpMessage(msg as never) ?? "{}") as {
+      error?: { code: number };
+    };
+    assert.equal(response.error?.code, -32600);
+  }
+});
+
+test("id null is an invalid request; a missing id is a notification", () => {
+  const invalid = JSON.parse(handleMcpMessage({
+    jsonrpc: "2.0", id: null, method: "ping",
+  }) ?? "{}") as { error?: { code: number } };
+  assert.equal(invalid.error?.code, -32600);
+  assert.equal(handleMcpMessage({ jsonrpc: "2.0", method: "ping" } as never), null);
+});
+
+test("non-object params and arguments are invalid params", () => {
+  const badParams = JSON.parse(handleMcpMessage({
+    jsonrpc: "2.0", id: 9, method: "tools/call", params: "nope",
+  }) ?? "{}") as { error?: { code: number } };
+  assert.equal(badParams.error?.code, -32602);
+  const badArgs = JSON.parse(handleMcpMessage({
+    jsonrpc: "2.0", id: 10, method: "tools/call",
+    params: { name: "route_decision", arguments: "nope" },
+  }) ?? "{}") as { error?: { code: number } };
+  assert.equal(badArgs.error?.code, -32602);
+});
+
 test("unknown method returns method-not-found", () => {
   const response = JSON.parse(handleMcpMessage({
     jsonrpc: "2.0", id: 4, method: "unknown",

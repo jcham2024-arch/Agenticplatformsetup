@@ -49,6 +49,25 @@ test("initialize-aware client calls tools", async () => {
   }
 });
 
+test("the node CLI stdio server completes initialize + tools/list (serve must not exit)", async () => {
+  // Regression: `mcp serve` returned 0, so cli.ts called process.exit(0)
+  // before any stdin was read — the TS server could never serve.
+  const client = new McpClient([
+    "node", path.join(repoRoot(), "dist", "src", "cli.js"),
+    "mcp", "serve", "--transport", "stdio",
+  ]);
+  try {
+    await client.initialize();
+    const tools = await client.listTools();
+    assert.ok(tools.length > 0);
+    assert.deepEqual(tools.map((t) => t.name), [
+      "route_decision", "loop_detect", "memory_query", "ledger_read",
+    ]);
+  } finally {
+    await client.close();
+  }
+});
+
 test("a wedged server times out instead of hanging the session", async () => {
   const client = new McpClient(
     ["python3", "-c", "import time; time.sleep(30)"], 150);
