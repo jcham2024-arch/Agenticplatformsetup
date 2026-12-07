@@ -15,3 +15,4 @@ Append-only. One row per CI/remote run; result is success/failure, never "ok".
 | 47567496037 | 2026-12-05 | main | 9a0877f | success — hardening pass v0.3.2 (15/15 TS suites, 6/6 py gate suites) |
 | 47700988810 | 2026-12-06 | main | 8d95fa1 | failure — lint + TS verify: build evidence committed as .json without schema_version |
 | 47701993621 | 2026-12-06 | main | 6441fb6 | success — audit-2 pass v0.3.3 (ledger lock, loop_signal, MCP client timeout) |
+| 47725891155 | 2026-12-07 | main | cdbee1c | success — v0.4.0 vendor-agnostic extension namespace |
