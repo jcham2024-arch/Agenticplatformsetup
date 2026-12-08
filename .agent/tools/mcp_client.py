@@ -56,6 +56,11 @@ class McpClient:
         ready, _, _ = select.select([self._proc.stdout], [], [],
                                     self._request_timeout_s)
         if not ready:
+            # A server that died mid-session must not wait out the timeout:
+            # the pipe is at EOF, so report it immediately.
+            if self._proc.poll() is not None:
+                raise RuntimeError(
+                    f"MCP server exited with {self._proc.returncode}")
             raise RuntimeError(
                 f"MCP request timed out after {self._request_timeout_s}s")
         line = self._proc.stdout.readline()

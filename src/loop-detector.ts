@@ -75,7 +75,7 @@ export function detectLoops(turns: readonly LoopTurn[]): LoopFinding[] {
     const prev = turns[i - 1];
     const cur = turns[i];
     const strong = STRONG_PHRASES.some((p) => (prev.text ?? "").toLowerCase().includes(p));
-    const same = prev.tool !== null && prev.tool === cur.tool && prev.tool_args === cur.tool_args;
+    const same = prev.tool != null && prev.tool === cur.tool && prev.tool_args === cur.tool_args;
     if (strong && same) {
       gaps += 1;
       prevSameAction = true;

@@ -45,6 +45,9 @@ def _fold_events() -> dict:
         seq = event.get("seq", 0)
         if seq != state["last_seq"] + 1:
             _corrupt(f"events.jsonl:{line_no}: seq gap ({state['last_seq']} -> {seq})")
+        for field in ("schema_version", "id", "ts"):
+            if field not in event:
+                _corrupt(f"events.jsonl:{line_no}: missing {field}")
         state["last_seq"] = seq
         run = state["runs"].setdefault(event.get("run_id", "?"), {"events": 0})
         run["events"] += 1

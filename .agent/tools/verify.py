@@ -35,7 +35,7 @@ _CI_NEEDLES = (
     re.compile(f"{_PAID[1]}\\.[a-z]+\\("))
 _LEAK_SKIP_DIRS = {"node_modules", ".git", "dist", "__pycache__"}
 # The checker twins hold the needle tables themselves — never scan them.
-_LEAK_SELF = ("tools/verify.py", "src/verify.ts")
+_LEAK_SELF = ("tools/verify.py", "src/verify.ts", "src/verify-scans.ts")
 
 
 def _run(cmd: list[str], cwd: Path = ROOT) -> tuple[int, str]:

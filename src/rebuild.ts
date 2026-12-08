@@ -21,6 +21,15 @@ export interface RebuiltState {
 export function foldEvents(events: readonly LedgerEvent[]): RebuiltState {
   const state: RebuiltState = { runs: {}, last_seq: 0 };
   for (const [i, event] of events.entries()) {
+    if (typeof event?.schema_version !== "number") {
+      throw new Error(`CORRUPTION: events[${i}]: missing schema_version`);
+    }
+    if (typeof event?.id !== "string") {
+      throw new Error(`CORRUPTION: events[${i}]: missing id`);
+    }
+    if (typeof event?.ts !== "string") {
+      throw new Error(`CORRUPTION: events[${i}]: missing ts`);
+    }
     const seq = typeof event?.seq === "number" ? event.seq : 0;
     if (seq !== state.last_seq + 1) {
       throw new Error(
@@ -50,7 +59,11 @@ export function runRebuildFixtures(dir: string): { json: string; pass: boolean }
     const data = JSON.parse(readFileSync(`${dir}/${f}`, "utf-8")) as {
       events?: unknown; expect?: unknown; name?: string;
     };
-    if (!Array.isArray(data.events) || typeof data.expect !== "object") {
+    if (
+      !Array.isArray(data.events) ||
+      data.expect === null ||
+      typeof data.expect !== "object"
+    ) {
       throw new Error(`fixture ${f} needs events + expect`);
     }
     fixtures += 1;

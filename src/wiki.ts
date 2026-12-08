@@ -15,8 +15,8 @@
  * Sidecar: wiki.md (invariant 8 — file >40 lines).
  */
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { resolveInside } from "./shared/paths.js";
 
 export interface WikiDoc {
@@ -140,7 +140,7 @@ export function buildWiki(
 
   const nav: Record<string, string[]> = {};
   for (const doc of manifest) {
-    (nav[doc.layer] ??= []).push(`<a href='${doc.page}'>${esc(doc.title)}</a>`);
+    (nav[doc.layer] ??= []).push(`<a href='${esc(doc.page)}'>${esc(doc.title)}</a>`);
   }
   const index = [
     "<!doctype html><meta charset=utf-8><title>Agenticplatformsetup wiki</title>",
@@ -166,18 +166,15 @@ export function buildWiki(
 export function wikiCheck(root: string): { ok: boolean; message: string } {
   const first = buildWiki(root);
   if (first.errors.length) return { ok: false, message: first.errors.join("; ") };
-  const outDir = join(root, "wiki");
-  const snapshot = new Map<string, Buffer>();
-  for (const f of readdirSync(outDir)) {
-    snapshot.set(f, readFileSync(join(outDir, f)));
-  }
   const second = buildWiki(root);
-  for (const [name, data] of snapshot) {
-    if (!second.written.some((p) => p.endsWith(`/${name}`))) {
-      return { ok: false, message: `NON-DETERMINISTIC OUTPUT: ${name} vanished` };
+  const written = new Set(second.written.map((p) => resolve(p)));
+  for (const p of first.written) {
+    const resolved = resolve(p);
+    if (!written.has(resolved)) {
+      return { ok: false, message: `NON-DETERMINISTIC OUTPUT: ${p} vanished` };
     }
-    if (!readFileSync(join(outDir, name)).equals(data)) {
-      return { ok: false, message: `NON-DETERMINISTIC OUTPUT: ${name}` };
+    if (!readFileSync(resolved).equals(readFileSync(p))) {
+      return { ok: false, message: `NON-DETERMINISTIC OUTPUT: ${p}` };
     }
   }
   return { ok: true, message: "--check ok: two consecutive builds identical" };

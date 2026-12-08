@@ -17,7 +17,6 @@ function version(): string {
   const path = join(ROOT, ".agent", "VERSION");
   return existsSync(path) ? readFileSync(path, "utf8").trim() : "unknown";
 }
-
 export interface McpTool {
   name: string;
   description: string;
@@ -47,7 +46,6 @@ export class McpClient {
   private buffer = "";
   private pending = new Map<number, (value: unknown) => void>();
   private failure: Error | null = null;
-
   constructor(command: string[], requestTimeoutMs = 30000) {
     this.requestTimeoutMs = requestTimeoutMs;
     this.proc = spawn(command[0], command.slice(1), {
@@ -57,7 +55,9 @@ export class McpClient {
     this.proc.stdout.on("data", (chunk: string) => this.consume(chunk));
     this.proc.on("error", (error) => this.fail(error));
     this.proc.on("exit", (code) => {
-      if (!this.initialized) this.fail(new Error(`MCP server exited with ${code}`));
+      // A crash after initialize must reject the pending requests too — the
+      // timeout would otherwise be the only way out.
+      this.fail(new Error(`MCP server exited with ${code}`));
     });
   }
 
@@ -77,7 +77,6 @@ export class McpClient {
         : (message.result ?? {}));
     }
   }
-
   private fail(error: Error): void {
     this.failure = error;
     for (const resolve of this.pending.values()) resolve(error);
@@ -95,14 +94,23 @@ export class McpClient {
       jsonrpc: "2.0", id, method, ...(params === undefined ? {} : { params }),
     }) + "\n");
     // A wedged server must not hang the session forever (audit 2, finding 6):
-    // only this request rejects; the client stays usable afterwards.
-    const timed = new Promise<never>((_, reject) => setTimeout(() => {
-      this.pending.delete(id);
-      reject(new Error(`MCP request timed out after ${this.requestTimeoutMs}ms`));
-    }, this.requestTimeoutMs));
-    const result = await Promise.race([response, timed]);
-    if (result instanceof Error) throw result;
-    return result as Record<string, unknown>;
+    // only this request rejects; the client stays usable afterwards. The timer
+    // is cleared when the answer arrives, so a settled request does not keep
+    // the event loop alive for the whole timeout.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timed = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`MCP request timed out after ${this.requestTimeoutMs}ms`));
+      }, this.requestTimeoutMs);
+    });
+    try {
+      const result = await Promise.race([response, timed]);
+      if (result instanceof Error) throw result;
+      return result as Record<string, unknown>;
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
   }
 
   async initialize(): Promise<void> {
@@ -116,7 +124,6 @@ export class McpClient {
     }
     this.initialized = true;
   }
-
   private async ensureInitialized(): Promise<void> {
     if (!this.initialized) await this.initialize();
   }
@@ -135,9 +142,14 @@ export class McpClient {
   }
 
   async close(): Promise<void> {
-    if (this.proc.exitCode === null) {
-      this.proc.kill();
-    }
+    this.proc.stdin.end();
+    if (this.proc.exitCode !== null) return;
+    this.proc.kill();
+    await new Promise<void>((resolve) => {
+      if (this.proc.exitCode !== null) { resolve(); return; }
+      this.proc.once("exit", () => resolve());
+      setTimeout(resolve, 2000).unref?.();
+    });
   }
 }
 
@@ -164,6 +176,7 @@ export function clientFor(server: McpServerConfig): McpClient {
   }
   return new McpClient([server.command, ...(server.args ?? [])]);
 }
+
 const STOPWORDS = new Set(["a", "an", "and", "for", "get", "in", "of", "the", "to"]);
 
 export function routeWithMcp(
@@ -172,12 +185,12 @@ export function routeWithMcp(
   entries: readonly string[] = [],
 ): RouteDecision {
   const decision = route(query, entries);
-  const queryTokens = new Set(query.toLocaleLowerCase().split(/\s+/).filter(
-    (token) => token && !STOPWORDS.has(token)));
+  const tokenize = (text: string): Set<string> => new Set(
+    text.toLocaleLowerCase().split(/\s+/).filter((t) => t && !STOPWORDS.has(t)));
+  const queryTokens = tokenize(query);
   let best: { score: number; name: string; server: string } | undefined;
   for (const tool of tools) {
-    const tokens = new Set((tool.description ?? "").toLocaleLowerCase().split(/\s+/)
-      .filter((token) => token && !STOPWORDS.has(token)));
+    const tokens = tokenize(tool.description ?? "");
     const overlap = [...queryTokens].filter((token) => tokens.has(token)).length;
     const score = overlap / Math.max(tokens.size, 1);
     if (overlap < 2 || score < 0.5) continue;

@@ -17,16 +17,15 @@ import { runRebuildFixtures } from "./rebuild.js";
 import { runFixtures } from "./router.js";
 import { sidecarsCheck } from "./sidecars.js";
 import { wikiCheck } from "./wiki.js";
+import { scanPaidLeaks, scanVendorBrands } from "./verify-scans.js";
 
 export interface VerifyResult {
   exit: number;
   lines: string[];
 }
 
-// Paid-product tokens, composed so this checker never matches its own source
-// (L001-class lesson: a grep gate must not contain its own needle).
-const PAID = ["apex", "gemui"].map((w) => w.split("").join(""));
-const NEEDLES = [`${PAID[0]}.`, `${PAID[1]}.`, "if enterprise", "licensed"];
+// Paid-product tokens and the brand scan live in verify-scans.ts (composed
+// there so the checker never matches its own source — L001).
 
 function staticChecks(root: string): Array<{ name: string; ok: boolean; detail: string }> {
   const results: Array<{ name: string; ok: boolean; detail: string }> = [];
@@ -75,24 +74,14 @@ function staticChecks(root: string): Array<{ name: string; ok: boolean; detail: 
   }
   results.push({ name: "JSON schema_version", ok: missing.length === 0, detail: missing.join("; ") || "all present" });
 
-  // no-paid-leakage over .agent/**/*.py, comment lines skipped (twin parity)
-  const leaks: string[] = [];
-  const agentDir = join(root, ".agent");
-  try {
-    for (const f of readdirSync(agentDir, { recursive: true })) {
-      if (!String(f).endsWith(".py")) continue;
-      const rel = String(f).replaceAll("\\", "/");
-      const lines = readFileSync(join(agentDir, rel), "utf-8").split("\n");
-      for (const [i, line] of lines.entries()) {
-        if (line.trim().startsWith("#")) continue;
-        const low = line.toLowerCase();
-        if (NEEDLES.some((n) => low.includes(n))) leaks.push(`.agent/${rel}:${i + 1}`);
-      }
-    }
-  } catch {
-    /* absent dir: fine */
-  }
+  // no-paid-leakage: .agent/**/*.py (loose needles) AND src/ + tests/ with
+  // the CI call-site regexes — twin parity with .agent/tools/verify.py.
+  const leaks = scanPaidLeaks(root);
   results.push({ name: "no-paid-leakage", ok: leaks.length === 0, detail: leaks.join("; ") || "clean" });
+
+  // no-vendor-brands: framework code names no vendor (fixtures and logs may).
+  const brands = scanVendorBrands(root);
+  results.push({ name: "no-vendor-brands", ok: brands.length === 0, detail: brands.join("; ") || "clean" });
 
   // seed files (twin list)
   const seeds = [".agent/bootstrap.py", ".agent/core/constitution.md", ".agent/registry/agents.json",

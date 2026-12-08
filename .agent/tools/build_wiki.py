@@ -102,14 +102,15 @@ def build() -> int:
         llms.append(f"- [{doc['title']}]({doc['page']}): {doc.get('summary', doc['title'])}")
         llms_full.append(f"\n\n===== {doc['title']} ({doc['src']}) =====\n\n{raw}")
 
-    (OUT / "search.json").write_text(json.dumps(search), encoding="utf-8")
+    (OUT / "search.json").write_text(
+        json.dumps(search, ensure_ascii=False), encoding="utf-8")
     (OUT / "llms.txt").write_text("\n".join(llms) + "\n", encoding="utf-8")
     (OUT / "llms-full.txt").write_text("".join(llms_full) + "\n", encoding="utf-8")
 
     nav: dict[str, list[str]] = {}
     for doc in manifest:
         nav.setdefault(doc["layer"], []).append(
-            f"<a href='{doc['page']}'>{html.escape(doc['title'])}</a>")
+            f"<a href='{html.escape(doc['page'], quote=True)}'>{html.escape(doc['title'])}</a>")
     index = [
         "<!doctype html><meta charset=utf-8><title>Agenticplatformsetup wiki</title>",
         f"<style>{_CSS}</style>",

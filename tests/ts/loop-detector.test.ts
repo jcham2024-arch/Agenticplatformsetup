@@ -118,6 +118,16 @@ test("intent_gap: weak fillers do not count", () => {
   assert.deepEqual(detectLoops(turns), []);
 });
 
+test("intent_gap: omitted tool field on both turns never matches (Python parity)", () => {
+  // An omitted tool is `undefined`, not `null`. Two tool-less turns with a
+  // strong phrase must not count as "the same action".
+  const turns = [
+    { tree_sha: null, status: null, failure_signature: null, text: "wait" } as LoopTurn,
+    { tree_sha: null, status: null, failure_signature: null, text: "again" } as LoopTurn,
+  ];
+  assert.deepEqual(detectLoops(turns), []);
+});
+
 test("worst: halt > warning > clear", () => {
   assert.equal(worst([]), "clear");
   assert.equal(worst([{ kind: "warning", signal: "repetition", detail: "d" }]), "warning");

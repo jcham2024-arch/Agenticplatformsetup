@@ -25,8 +25,12 @@ export function downgradeFrame(frame: readonly LedgerEvent[], schemaVersion?: nu
   return open.map((e, i) => ({
     ...e,
     seq: i + 1,
-    turn: i + 1,
-    schema_version: schemaVersion ?? e.schema_version,
+    // turn preserved: the downgrade renumbers seq for the gapless chain but
+    // never regroups events into new turns.
+    turn: e.turn,
+    // additive-only: a requested lower version never lowers an event.
+    schema_version:
+      schemaVersion === undefined ? e.schema_version : Math.max(schemaVersion, e.schema_version),
   }));
 }
 

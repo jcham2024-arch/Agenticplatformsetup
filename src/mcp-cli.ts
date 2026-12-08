@@ -4,7 +4,7 @@
  */
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { clientFor, loadMcpConfig } from "./mcp-client.js";
+import { clientFor, loadMcpConfig } from "./mcp-matching.js";
 import { appendLedgerEvent } from "./ledger.js";
 import { serveMcpStdio } from "./mcp-server.js";
 
