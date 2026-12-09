@@ -6,6 +6,58 @@ EPs/fields/profiles; PATCH otherwise).
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-07
+
+### Fixed (2026-12-07, Studio-audit remediation)
+
+Wave A (commit `f4aba46`):
+
+- `mcp serve` exited immediately — `runMcpCmd` returned 0, so the CLI called
+  `process.exit(0)` before stdin was read; the TypeScript MCP server could
+  never serve. It now returns `undefined` for serve (the stdin close listener
+  owns exit); dead `tool._server` assignment removed; subprocess round-trip
+  test added.
+- Containment: TypeScript resolved symlinks only one level deep, so a
+  symlinked directory plus a nonexistent child escaped the workspace, and both
+  runtimes allowed a dangling symlink pointing outside. Components now resolve
+  one by one like Python's non-strict realpath, dangling links resolve to
+  their target, and `..` applies to the resolved location.
+- JSON-RPC 2.0 validation in both servers: non-object message, wrong or
+  missing `jsonrpc` version and `"id": null` are invalid requests (-32600), a
+  message without an id is a notification, params/arguments must be objects
+  (-32602), and the declared required tool fields are enforced instead of
+  being coerced to empty strings.
+- Ledger: the lockfile records owner PID + nonce, so a stale break can no
+  longer delete another process's live lock and release only removes our own;
+  a line without a numeric seq no longer resets the chain to seq 1; an append
+  onto an unterminated final line is refused instead of merging records; the
+  false-positive malformed-line test was rewritten to write one.
+
+Wave B (this release):
+
+- MCP client, both runtimes: the request timer is cleared when the answer
+  arrives; a server crash after `initialize` now rejects the pending requests
+  instead of leaving them to time out; `close()` ends stdin and awaits exit;
+  the Python client detects a dead server via `poll()` instead of waiting out
+  the timeout.
+- Export invariants: `downgradeFrame` preserves the original `turn` (it used
+  to regroup events) and never lowers `schema_version` (additive-only).
+- Rebuild validation, both runtimes: missing `schema_version`, `id`, or `ts`
+  is a CORRUPTION stop, and an `expect: null` fixture is rejected.
+- Loop-detector parity: an omitted `tool` field (`undefined` in JSON) no
+  longer counts as "the same action" in TypeScript.
+- Wiki generators now agree byte-for-byte: Python `search.json` uses
+  `ensure_ascii=False` (ADR-0004), `doc.page` is escaped in nav hrefs in both
+  generators, and `wikiCheck` compares resolved absolute paths of the files
+  the build itself wrote.
+- Verify twin parity: `src/verify.ts` now scans `src/` + `tests/` with the CI
+  call-site regexes and adds the `no-vendor-brands` gate, matching
+  `tools/verify.py` (the scanning rules live in the new `src/verify-scans.ts`).
+- 200-line cap satisfied by the repo's split convention:
+  `src/mcp-matching.ts` (routeWithMcp, config, clientFor) split out of
+  `mcp-client.ts`; `mcp_validation_gates_test.py` split out of
+  `feature_gates_test.py`.
+
 ## [0.4.0] - 2026-12-06
 
 ### Changed (2026-12-06, extension namespace)

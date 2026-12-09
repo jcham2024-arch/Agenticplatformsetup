@@ -334,17 +334,70 @@ them in place via the edit protocol (diffs/appends).
 ## State
 
 - Workspace: AGENT (`/storage/emulated/0/AGENT`), shell + git available.
-- Cloud home: github.com/jcham2024-arch/Agenticplatformsetup — `main` @ **f5aaad6**
-  (Phase 2 ledger-repair handoff), with the Phase 2 MCP client work committed in
-  `0355ce5` and the stdlib-server conformance in `90785aa`. Earlier: `66bb82c`
-  (docs close-out, CI `46721147185` 9/9 green), `07b056a` (security hardening,
-  CI `46720125506` 9/9 green), `26eed32` (NEXT-001 features, v0.3.0).
-- Wrap-up pass (2026-12-05, this tree): ledger repair applied (4 raw `mcp_call`
-  records removed, repair event `mcp-fix-20261204-01` seq 6, rebuild gate green),
-  `core/ledger.py` flock fallback for filesystems without flock (Android FUSE),
-  full verification sweep green (session log `.agent/logs/sessions/2026-12-05-wrapup.md`).
-- Execution record: `.agent/logs/sessions/2026-12-05-wrapup.md` +
-  `.agent/logs/sessions/2026-12-01-security-hardening.md` + git history.
+- Cloud home: github.com/jcham2024-arch/Agenticplatformsetup — `main` @ **f4aba46**
+  (audit-fixes wave A, COMMITTED BUT NOT PUSHED), preceded by `961a61c` (v0.4.0 CI
+  bookkeeping), `cdbee1c` (**v0.4.0** vendor-agnostic extension namespace, CI
+  `47725891155` green, tag pushed), `6441fb6`/`e017a6a` (**v0.3.3** audit-2 pass,
+  CI `47701993621` green, tag pushed).
+- v0.4.1 IN PROGRESS (uncommitted in the working tree): the external
+  Studio-audit remediation, wave B. Everything is green in this tree — tsc 0,
+  TS suites all pass, Python gates 8 suites pass, both verifiers 0 failures,
+  router parity PASS, rebuild gate + golden identical, wiki `--check`
+  deterministic, `git diff --check` clean. REMAINING: journal entries
+  (`aps-0077+`), wiki/CHANGELOG/version bump to 0.4.1, commit + push
+  (`f4aba46` and the new commit together), CI run read, `ci-runs.md`, tag.
+
+### Wave B (uncommitted, all verified by tests where stated)
+
+| Fix | Files | Evidence |
+|---|---|---|
+| MCP client: timer cleared on settle; a crash AFTER initialize rejects pending requests too; `close()` ends stdin and awaits exit | `src/mcp-client.ts` | 7/7 tests incl. new CLI round-trip |
+| MCP client (Python): a dead server is detected via `poll()` instead of waiting out the timeout | `.agent/tools/mcp_client.py` | gates OK |
+| Export invariants: `downgradeFrame` preserves `turn` and never lowers `schema_version` (Math.max) | `src/export.ts` | gate 14 green |
+| Rebuild validation: missing `schema_version`/`id`/`ts` = CORRUPTION (both runtimes); `expect: null` rejected | `src/rebuild.ts`, `.agent/tools/rebuild.py` | gate 13 green |
+| Loop-detector parity: an omitted `tool` field (`undefined`) no longer counts as "the same action" (`!= null`) | `src/loop-detector.ts`, `tests/ts/loop-detector.test.ts` | TS test asserts no intent_gap |
+| Wiki parity: Python `search.json` now `ensure_ascii=False` (ADR-0004) matching TS raw UTF-8; `doc.page` escaped in nav hrefs in BOTH generators; `wikiCheck` compares resolved absolute paths of files the build wrote | `.agent/tools/build_wiki.py`, `src/wiki.ts`, `tests/ts/wiki.test.ts` | new byte-parity test (execFileSync; `execSync` broke on the stale /bin/sh path) |
+| Verify twin: `src/verify.ts` now scans `src/`+`tests/` with the CI regexes and adds the `no-vendor-brands` gate (was Python-only drift); scanning rules extracted to `src/verify-scans.ts` + sidecar | `src/verify.ts`, `src/verify-scans.ts`, `src/verify-scans.md` | both verifiers 0 failures |
+| Cap split: `mcp-client.ts` 210→157 lines; `routeWithMcp`/`McpServerConfig`/`loadMcpConfig`/`clientFor` moved to new `src/mcp-matching.ts` + sidecar | `src/mcp-client.ts`, `src/mcp-matching.ts`, `src/mcp-matching.md`, `src/mcp-cli.ts` (imports), `src/mcp-client.ts` re-exports `routeWithMcp` | sidecars --check green |
+
+### Wave A (committed `f4aba46`)
+
+`mcp serve` exit bug (TS server could never serve); containment escapes
+(symlink + nonexistent child, dangling symlinks — component-by-component
+resolution matching Python realpath, in both runtimes); JSON-RPC 2.0 input
+validation in both servers (-32600/-32602 shapes, required tool fields);
+ledger lockfile records owner PID + nonce (stale breaks can no longer delete
+a live lock), seq-less lines no longer reset the chain, unterminated final
+lines refuse the append. Details: `CHANGELOG.md` `[Unreleased]` (to be
+re-cut as 0.4.1), commit message of `f4aba46`.
+
+### Tooling lesson (recorded in memory `tooling-lessons` + `.harness/`)
+
+LARGE edit payloads (multi_edit / edit_file) silently no-op — they report
+success while changing nothing (confirmed on build_wiki.py, wiki.ts, verify.ts;
+file_history proved nothing landed). RULE: one small edit per call, then grep
+to confirm. Also: edit_file strips trailing newlines from `new_string`, so an
+edit meant to add a blank line joins the next line — never end `new_string`
+with a blank line. Shell sandbox blocks ad-hoc subprocess spawning (raw shell
+commands); subprocess tests must live in a gates suite. `execSync` goes through
+`/bin/sh`, which does not exist here — use `execFileSync`.
+
+### Still open (user-visible)
+
+1. Ship v0.4.1 (see above — tree is green, only the release ceremony remains).
+2. `mcp-client.test.ts`'s new CLI round-trip test requires `dist/` to exist;
+   `npm test` (tsc first) is the right path on a fresh clone.
+3. Doc drift from the Studio audit remains un-fixed: README stale counts
+   (12 suites/62 tests → 15/83; "Two roles" vs three; "no handshake" vs
+   enforced initialize; "cached" claim at README:268 — cache deleted in
+   v0.3.3), the 50-vs-51 routing-query count in `specs/15:54` + `src/router.ts:5`
+   (golden says 51), `docs/adr/0005` + `specs/01` nested `src/` layout vs the
+   flat tree, ADR-0002 embedded in ADR-0001, stale `tests/golden/sidecars.txt`
+   (nothing reads it — delete), three stray `examples/*.md` files, and the EP
+   conformance test still asserting only its own table
+   (`tests/extension_points/ep_conformance_test.py`, `# noqa: E402` at line 78).
+4. P7 paid side remains out of scope.
+
 - 2026-11-27 events: external repo review caught sha-rotated blob/path assignments
   in `7223c9df` (root + ~20 framework files held neighboring content) → repaired in
   `07ffd5b9` (verified by raw-content fetches); workspace rewind deleted local
